@@ -297,6 +297,89 @@
         </div>
       </section>
 
+      <!-- Section 2.5: Progress (Schooling & Report) Tab -->
+      <section id="content-progress" class="tab-content shrink-0 w-full p-4 space-y-4">
+        <div class="max-w-4xl mx-auto space-y-4">
+          <div class="bg-white dark:bg-slate-900 rounded-xl p-4 shadow-sm border border-slate-200 dark:border-slate-800 space-y-4">
+
+            <!-- Header & Action Buttons -->
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-3 border-b border-slate-100 dark:border-slate-800">
+              <div>
+                <h2 class="font-bold text-slate-800 dark:text-slate-100 text-lg flex items-center">
+                  <i data-lucide="clipboard-check" class="w-5 h-5 mr-2 text-amber-500"></i>
+                  単位・進捗状況（情報提供）
+                </h2>
+                <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                  スクーリング出席（4〜9月＝前期 / 10〜3月＝後期で時間割と自動同期）・レポート・特活時数を各自で管理できます
+                </p>
+              </div>
+              <div class="flex items-center flex-wrap gap-1.5 shrink-0">
+                <button onclick="openProgressSubjectModal()" class="bg-indigo-600 hover:bg-indigo-700 text-white px-2.5 py-1.5 rounded-lg text-xs font-bold flex items-center shadow active:scale-95 transition">
+                  <i data-lucide="plus" class="w-3.5 h-3.5 mr-1"></i> 科目追加
+                </button>
+                <button onclick="openProgressJsonModal()" class="bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border dark:border-slate-700 px-2.5 py-1.5 rounded-lg text-xs font-bold flex items-center transition">
+                  <i data-lucide="file-json" class="w-3.5 h-3.5 mr-1"></i> データ読込/書出
+                </button>
+              </div>
+            </div>
+
+            <!-- Sub-tab Switcher (マイページ風) -->
+            <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 dark:border-slate-700">
+              <div class="flex items-end space-x-1">
+                <button id="progressSubTabSchooling" onclick="switchProgressSubTab('schooling')" class="px-4 py-2 text-xs sm:text-sm font-bold rounded-t-lg border border-b-0 transition">
+                  スクーリング出席
+                </button>
+                <button id="progressSubTabReport" onclick="switchProgressSubTab('report')" class="px-4 py-2 text-xs sm:text-sm font-bold rounded-t-lg border border-b-0 transition">
+                  レポート
+                </button>
+              </div>
+              <span id="progressLastUpdatedText" class="text-[11px] text-slate-400 pb-1"></span>
+            </div>
+
+            <!-- Legend Area -->
+            <div id="progressLegendArea" class="flex flex-wrap items-center justify-between gap-2 text-[11px]"></div>
+
+            <!-- Main Table Container -->
+            <div id="progressMainContainer" class="space-y-3"></div>
+
+            <!-- Notes -->
+            <p id="progressFootnote" class="text-[11px] text-slate-500 dark:text-slate-400"></p>
+
+            <!-- Special Activities (特別活動出席時数) -->
+            <div class="pt-3 border-t border-slate-200 dark:border-slate-800 space-y-2">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <h3 class="font-bold text-slate-800 dark:text-slate-100 text-sm flex items-center">
+                  <i data-lucide="award" class="w-4 h-4 mr-1.5 text-sky-500"></i> 特別活動出席時数
+                </h3>
+                <div class="flex items-center space-x-1.5">
+                  <button onclick="adjustTokkatsuHours(-0.5)" class="px-2 py-1 rounded bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-xs font-bold border dark:border-slate-700 active:scale-95 transition">-0.5</button>
+                  <button onclick="adjustTokkatsuHours(0.5)" class="px-2 py-1 rounded bg-sky-600 hover:bg-sky-700 text-white text-xs font-bold shadow active:scale-95 transition">+0.5</button>
+                  <button onclick="editTokkatsuHoursPrompt()" class="px-2.5 py-1 rounded bg-indigo-50 dark:bg-slate-800 hover:bg-indigo-100 text-indigo-700 dark:text-indigo-300 text-xs font-bold border border-indigo-200 dark:border-slate-700 transition">直接入力</button>
+                </div>
+              </div>
+
+              <div class="overflow-x-auto">
+                <div class="min-w-[320px]">
+                  <div class="flex items-center text-[10px] font-bold text-slate-500 dark:text-slate-400 mb-1">
+                    <div class="w-12 text-center shrink-0"></div>
+                    <div class="w-16 text-center shrink-0">合計時数</div>
+                    <div class="flex-1 grid grid-cols-6 text-right pr-0.5">
+                      <span>5</span><span>10</span><span>15</span><span>20</span><span>25</span><span>30</span>
+                    </div>
+                  </div>
+                  <div class="flex items-stretch border-2 border-slate-800 dark:border-slate-500 rounded-lg overflow-hidden bg-white dark:bg-slate-950">
+                    <div class="w-12 shrink-0 flex items-center justify-center font-bold text-xs border-r border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 py-2">特活</div>
+                    <div id="tokkatsuTotalDisplay" class="w-16 shrink-0 flex items-center justify-center font-bold text-base sm:text-lg border-r-2 border-slate-800 dark:border-slate-500 text-slate-900 dark:text-slate-100">0</div>
+                    <div id="tokkatsuBarGrid" class="flex-1 grid gap-0.5 p-1.5 items-center" style="grid-template-columns: repeat(30, minmax(0, 1fr));"></div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+          </div>
+        </div>
+      </section>
+
       <!-- Section 3: Date Schedule (Schooling) Tab -->
       <section id="content-dateSchedule" class="tab-content shrink-0 w-full p-4 space-y-4">
         <div class="max-w-4xl mx-auto space-y-4">
@@ -1050,6 +1133,149 @@
     </div>
   </div>
 
+  <!-- Modal 19: Progress Subject Add/Edit Modal -->
+  <div id="progressSubjectModal" class="fixed inset-0 bg-slate-900/50 backdrop-blur-sm hidden z-50 flex items-center justify-center p-4">
+    <div class="bg-white dark:bg-slate-900 rounded-xl p-5 max-w-md w-full shadow-xl space-y-4 border dark:border-slate-800 max-h-[90vh] flex flex-col">
+      <h3 class="font-bold text-slate-800 dark:text-slate-100 text-base flex items-center justify-between shrink-0">
+        <span id="progSubModalTitle" class="flex items-center"><i data-lucide="book-open" class="w-5 h-5 mr-2 text-indigo-600"></i> 進捗科目の追加・編集</span>
+        <button onclick="closeProgressSubjectModal()" class="text-slate-400 hover:text-slate-600"><i data-lucide="x" class="w-5 h-5"></i></button>
+      </h3>
+      <input type="hidden" id="progSubEditId">
+
+      <div class="space-y-3 text-xs overflow-y-auto pr-1 flex-1">
+        <div>
+          <label class="block font-bold text-slate-700 dark:text-slate-300 mb-1">表示する科目名 <span class="text-rose-500">*</span></label>
+          <input type="text" id="progSubNameInput" placeholder="例: 現代の国語（後） 01-06" class="w-full border dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100 rounded-lg p-2 font-bold">
+        </div>
+
+        <div class="p-3 bg-indigo-50/70 dark:bg-slate-800 rounded-lg border border-indigo-200 dark:border-slate-700 space-y-2">
+          <label class="block font-bold text-indigo-900 dark:text-indigo-300">🔗 時間割「出席した講座」との自動同期設定</label>
+          <div>
+            <label class="block text-[11px] font-semibold text-slate-600 dark:text-slate-400 mb-1">自動同期する時間割の科目名（空欄なら手動のみ）</label>
+            <input type="text" id="progSubMatchInput" list="progSubjectMasterDatalist" placeholder="例: 現代の国語" class="w-full border dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-100 rounded-lg p-2 font-bold">
+            <datalist id="progSubjectMasterDatalist"></datalist>
+          </div>
+          <div>
+            <label class="block text-[11px] font-semibold text-slate-600 dark:text-slate-400 mb-1">自動同期する対象期間</label>
+            <select id="progSubTermSelect" class="w-full border dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-100 rounded-lg p-2 font-bold">
+              <option value="zenki">前期（4月〜9月の出席を自動同期）</option>
+              <option value="kouki">後期（10月〜3月の出席を自動同期）</option>
+              <option value="all">通年（月に関わらずすべて自動同期）</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block font-bold text-slate-700 dark:text-slate-300 mb-1">スクーリング必要回数</label>
+            <input type="number" min="0" max="20" id="progSubReqSchooling" value="1" class="w-full border dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100 rounded-lg p-2 font-bold text-center">
+            <span class="text-[10px] text-slate-400">※0にすると赤線なし（LHR等）</span>
+          </div>
+          <div>
+            <label class="block font-bold text-slate-700 dark:text-slate-300 mb-1">レポート必要回数</label>
+            <input type="number" min="0" max="15" id="progSubReqReport" value="3" class="w-full border dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100 rounded-lg p-2 font-bold text-center">
+            <span class="text-[10px] text-slate-400">※0にすると赤線なし</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="flex justify-between items-center pt-2 border-t dark:border-slate-800 shrink-0">
+        <button id="progSubDeleteBtn" onclick="deleteProgressSubject()" class="hidden px-3 py-1.5 rounded-lg text-xs font-bold bg-rose-100 text-rose-700 hover:bg-rose-200">削除</button>
+        <div class="flex space-x-2 ml-auto">
+          <button onclick="closeProgressSubjectModal()" class="px-3 py-1.5 rounded-lg text-xs bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">キャンセル</button>
+          <button onclick="saveProgressSubjectModal()" class="px-4 py-1.5 rounded-lg text-xs font-bold bg-indigo-600 text-white shadow">保存</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal 20: Progress Schooling Attendance Detail Modal -->
+  <div id="progressAttendanceModal" class="fixed inset-0 bg-slate-900/50 backdrop-blur-sm hidden z-50 flex items-center justify-center p-4">
+    <div class="bg-white dark:bg-slate-900 rounded-xl p-5 max-w-md w-full shadow-xl space-y-4 border dark:border-slate-800 max-h-[85vh] flex flex-col">
+      <h3 class="font-bold text-slate-800 dark:text-slate-100 text-base flex items-center justify-between shrink-0">
+        <span id="progAttModalTitle" class="flex items-center"><i data-lucide="calendar-check" class="w-5 h-5 mr-2 text-emerald-600"></i> 出席日の編集</span>
+        <button onclick="closeProgressAttendanceModal()" class="text-slate-400 hover:text-slate-600"><i data-lucide="x" class="w-5 h-5"></i></button>
+      </h3>
+      <input type="hidden" id="progAttSubId">
+
+      <div class="space-y-3 text-xs overflow-y-auto pr-1 flex-1">
+        <div class="p-3 bg-emerald-50/70 dark:bg-slate-800 rounded-lg border border-emerald-200 dark:border-slate-700 space-y-2">
+          <label class="block font-bold text-emerald-900 dark:text-emerald-300">＋ 手動で出席日を追加</label>
+          <div class="flex space-x-2">
+            <input type="date" id="progAttAddDateInput" class="flex-1 border dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-100 rounded-lg p-2 font-bold">
+            <button onclick="addManualAttendanceDate()" class="bg-emerald-600 hover:bg-emerald-700 text-white font-bold px-3.5 py-2 rounded-lg shadow shrink-0">追加</button>
+          </div>
+          <p class="text-[10px] text-slate-500 dark:text-slate-400">※LHRのように同日に複数回ある場合は、そのまま複数回「追加」できます。</p>
+        </div>
+
+        <div>
+          <label class="block font-bold text-slate-700 dark:text-slate-300 mb-1.5">現在の出席履歴</label>
+          <div id="progAttEntriesList" class="space-y-1.5"></div>
+        </div>
+      </div>
+
+      <div class="flex justify-end pt-2 border-t dark:border-slate-800 shrink-0">
+        <button onclick="closeProgressAttendanceModal()" class="px-4 py-1.5 rounded-lg text-xs font-bold bg-indigo-600 text-white shadow">閉じる</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal 21: Progress Report Slot Edit Modal -->
+  <div id="progressReportModal" class="fixed inset-0 bg-slate-900/50 backdrop-blur-sm hidden z-50 flex items-center justify-center p-4">
+    <div class="bg-white dark:bg-slate-900 rounded-xl p-5 max-w-sm w-full shadow-xl space-y-4 border dark:border-slate-800">
+      <h3 class="font-bold text-slate-800 dark:text-slate-100 text-base flex items-center justify-between">
+        <span id="progRepModalTitle" class="flex items-center"><i data-lucide="file-check" class="w-5 h-5 mr-2 text-sky-600"></i> レポート状態の編集</span>
+        <button onclick="closeProgressReportModal()" class="text-slate-400 hover:text-slate-600"><i data-lucide="x" class="w-5 h-5"></i></button>
+      </h3>
+      <input type="hidden" id="progRepSubId">
+      <input type="hidden" id="progRepSlotIdx">
+
+      <div class="space-y-3 text-xs">
+        <div>
+          <label class="block font-bold text-slate-700 dark:text-slate-300 mb-1.5">ステータスを選択</label>
+          <div class="grid grid-cols-2 gap-2" id="progRepStatusButtons">
+            <button type="button" onclick="selectProgressReportStatus('none')" data-status="none" class="prog-rep-status-btn p-2 rounded-lg font-bold border transition">未提出</button>
+            <button type="button" onclick="selectProgressReportStatus('pending')" data-status="pending" class="prog-rep-status-btn p-2 rounded-lg font-bold border transition">受付中（緑）</button>
+            <button type="button" onclick="selectProgressReportStatus('passed')" data-status="passed" class="prog-rep-status-btn p-2 rounded-lg font-bold border transition">合格（青）</button>
+            <button type="button" onclick="selectProgressReportStatus('resubmit')" data-status="resubmit" class="prog-rep-status-btn p-2 rounded-lg font-bold border transition">再提出（赤）</button>
+          </div>
+        </div>
+
+        <div id="progRepDateWrapper">
+          <label class="block font-bold text-slate-700 dark:text-slate-300 mb-1">最初に受け付けた日（例: 12/8）</label>
+          <div class="flex space-x-2">
+            <input type="text" id="progRepDateText" placeholder="例: 12/8" class="flex-1 border dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100 rounded-lg p-2 font-bold">
+            <button type="button" onclick="setProgressReportDateToday()" class="px-2.5 py-1.5 bg-slate-100 dark:bg-slate-800 border dark:border-slate-700 rounded-lg font-bold shrink-0">今日</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="flex justify-end space-x-2 pt-2 border-t dark:border-slate-800">
+        <button onclick="closeProgressReportModal()" class="px-3 py-1.5 rounded-lg text-xs bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">キャンセル</button>
+        <button onclick="saveProgressReportModal()" class="px-4 py-1.5 rounded-lg text-xs font-bold bg-indigo-600 text-white shadow">保存</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal 22: Progress JSON Import/Export Modal -->
+  <div id="progressJsonModal" class="fixed inset-0 bg-slate-900/50 backdrop-blur-sm hidden z-50 flex items-center justify-center p-4">
+    <div class="bg-white dark:bg-slate-900 rounded-xl p-5 max-w-lg w-full shadow-xl space-y-4 border dark:border-slate-800 max-h-[85vh] flex flex-col">
+      <h3 class="font-bold text-slate-800 dark:text-slate-100 text-base flex items-center justify-between shrink-0">
+        <span class="flex items-center"><i data-lucide="file-json" class="w-5 h-5 mr-2 text-indigo-600"></i> 進捗データの読込・バックアップ</span>
+        <button onclick="closeProgressJsonModal()" class="text-slate-400 hover:text-slate-600"><i data-lucide="x" class="w-5 h-5"></i></button>
+      </h3>
+      <p class="text-xs text-slate-500 dark:text-slate-400 shrink-0">現在の進捗データをコピーして保存したり、JSONデータを貼り付けて一括読み込みできます。</p>
+      <textarea id="progressJsonTextarea" rows="10" class="w-full border dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-slate-800 dark:text-slate-100 rounded-lg p-2.5 text-[11px] font-mono flex-1"></textarea>
+      <div class="flex flex-wrap justify-between items-center gap-2 pt-2 border-t dark:border-slate-800 shrink-0">
+        <button onclick="copyProgressJson()" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 border dark:border-slate-700">📋 コピー</button>
+        <div class="flex space-x-2">
+          <button onclick="closeProgressJsonModal()" class="px-3 py-1.5 rounded-lg text-xs bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">閉じる</button>
+          <button onclick="importProgressJson()" class="px-4 py-1.5 rounded-lg text-xs font-bold bg-emerald-600 hover:bg-emerald-700 text-white shadow">この内容で読み込む</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <!-- JavaScript Logics -->
   <script>
     const CURRENT_APP_VERSION = "1.1.2";
@@ -1067,6 +1293,8 @@
     const GLOBAL_DOC_ID = 'global_master';
     let db = null;
     let unsubscribeSync = null;
+    let unsubscribeUserSync = null;
+    let lastSelectedSubjectIds = null;
 
     try {
       if (firebaseConfig.apiKey !== "YOUR_API_KEY") {
@@ -1159,6 +1387,7 @@
     const defaultNavTabs = [
       { id: 'today', name: '今日の予定', icon: 'check-circle', visible: true },
       { id: 'subjectCalendar', name: 'カレンダー', icon: 'calendar-days', visible: true },
+      { id: 'progress', name: '単位・進捗', icon: 'clipboard-check', visible: true },
       { id: 'dateSchedule', name: '日付別スクーリング', icon: 'book-open', visible: true },
       { id: 'exam', name: '試験・締切', icon: 'clock', visible: true },
       { id: 'notice', name: '掲示板', icon: 'megaphone', visible: true },
@@ -1234,7 +1463,30 @@
         { id: 'n1', title: '全機能統合バージョン公開のお知らせ', date: '2026-10-01', content: 'コミュニティチャットおよび運営報告ページを統合しました！' }
       ],
       chatMessages: [],
-      reports: []
+      reports: [],
+      progressData: {
+        activeSubTab: 'schooling',
+        tokkatsuHours: 0,
+        updatedAt: '',
+        subjects: [
+          { id: 'prog_1', name: '現代の国語（前） 01-06', matchSubject: '現代の国語', term: 'zenki', reqSchooling: 1, reqReport: 3, manualDates: [], reportSlots: {} },
+          { id: 'prog_2', name: '現代の国語（後） 01-06', matchSubject: '現代の国語', term: 'kouki', reqSchooling: 1, reqReport: 3, manualDates: [], reportSlots: {} },
+          { id: 'prog_3', name: '言語文化（前） 01-06', matchSubject: '言語文化', term: 'zenki', reqSchooling: 1, reqReport: 3, manualDates: [], reportSlots: {} },
+          { id: 'prog_4', name: '言語文化（後） 01-06', matchSubject: '言語文化', term: 'kouki', reqSchooling: 1, reqReport: 3, manualDates: [], reportSlots: {} },
+          { id: 'prog_5', name: '地理総合（前） 01-06', matchSubject: '地理総合', term: 'zenki', reqSchooling: 1, reqReport: 3, manualDates: [], reportSlots: {} },
+          { id: 'prog_6', name: '地理総合（後） 01-06', matchSubject: '地理総合', term: 'kouki', reqSchooling: 1, reqReport: 3, manualDates: [], reportSlots: {} },
+          { id: 'prog_7', name: '歴史総合（前） 01-06', matchSubject: '歴史総合', term: 'zenki', reqSchooling: 1, reqReport: 3, manualDates: [], reportSlots: {} },
+          { id: 'prog_8', name: '歴史総合（後） 01-06', matchSubject: '歴史総合', term: 'kouki', reqSchooling: 1, reqReport: 3, manualDates: [], reportSlots: {} },
+          { id: 'prog_9', name: '生物基礎(後)', matchSubject: '生物基礎', term: 'kouki', reqSchooling: 4, reqReport: 3, manualDates: [], reportSlots: {} },
+          { id: 'prog_10', name: '地学基礎(後)', matchSubject: '地学基礎', term: 'kouki', reqSchooling: 4, reqReport: 3, manualDates: [], reportSlots: {} },
+          { id: 'prog_11', name: '体育１(前)01-06', matchSubject: '体育1', term: 'zenki', reqSchooling: 5, reqReport: 1, manualDates: [], reportSlots: {} },
+          { id: 'prog_12', name: '体育１(後)01-06', matchSubject: '体育1', term: 'kouki', reqSchooling: 10, reqReport: 2, manualDates: [], reportSlots: {} },
+          { id: 'prog_13', name: '保健１', matchSubject: '保健1', term: 'all', reqSchooling: 1, reqReport: 3, manualDates: [], reportSlots: {} },
+          { id: 'prog_14', name: '出校C01', matchSubject: '出校', term: 'all', reqSchooling: 0, reqReport: 0, manualDates: [], reportSlots: {} },
+          { id: 'prog_15', name: 'ＬＨＲ C01', matchSubject: 'LHR', term: 'all', reqSchooling: 0, reqReport: 0, manualDates: [], reportSlots: {} },
+          { id: 'prog_16', name: 'ＳＨＲ C01', matchSubject: 'SHR', term: 'all', reqSchooling: 0, reqReport: 0, manualDates: [], reportSlots: {} }
+        ]
+      }
     };
 
     let appState = JSON.parse(localStorage.getItem('jikanwari_pro_date_state')) || initialAppState;
@@ -1254,6 +1506,18 @@
 
     function ensureSubjectMasterIntegrity() {
       if (!appState.subjectMaster) appState.subjectMaster = [];
+      if (!appState.tabs || !Array.isArray(appState.tabs)) {
+        appState.tabs = JSON.parse(JSON.stringify(defaultNavTabs));
+      } else if (!appState.tabs.some(function(t) { return t.id === 'progress'; })) {
+        const calIdx = appState.tabs.findIndex(function(t) { return t.id === 'subjectCalendar'; });
+        const insertIdx = calIdx >= 0 ? calIdx + 1 : 2;
+        appState.tabs.splice(insertIdx, 0, { id: 'progress', name: '単位・進捗', icon: 'clipboard-check', visible: true });
+      }
+      if (!appState.progressData || !Array.isArray(appState.progressData.subjects)) {
+        appState.progressData = JSON.parse(JSON.stringify(initialAppState.progressData));
+      }
+      if (!appState.progressData.activeSubTab) appState.progressData.activeSubTab = 'schooling';
+      if (typeof appState.progressData.tokkatsuHours !== 'number') appState.progressData.tokkatsuHours = 0;
     }
 
     ensureSubjectMasterIntegrity();
@@ -1453,6 +1717,7 @@
             enrolledSubjectMasterIds: appState.enrolledSubjectMasterIds || [],
             calendarActiveSubjectNames: appState.calendarActiveSubjectNames || [],
             selectedSubjectIds: selectedSubjectIds,
+            progressData: appState.progressData,
             chatMessages: appState.chatMessages,
             updatedAt: firebase.firestore.FieldValue.serverTimestamp()
           }, { merge: true });
@@ -1460,9 +1725,24 @@
       }
     }
 
+    function applySelectedSubjectIdsToSchedules(selectedIds) {
+      if (!Array.isArray(selectedIds)) return;
+      const selectedSet = new Set(selectedIds);
+      appState.dateSchedules.forEach(function(d) {
+        d.periods.forEach(function(p) {
+          if (p.subjects) {
+            p.subjects.forEach(function(s) {
+              s.selected = selectedSet.has(s.id);
+            });
+          }
+        });
+      });
+    }
+
     function initFirebaseSync() {
       if (!db) return;
       if (unsubscribeSync) unsubscribeSync();
+      if (unsubscribeUserSync) unsubscribeUserSync();
 
       unsubscribeSync = db.collection('schedules_v2').doc(GLOBAL_DOC_ID).onSnapshot(function(gDoc) {
         if (gDoc.exists) {
@@ -1475,38 +1755,38 @@
           if (gData.latestVersion) appState.latestVersion = gData.latestVersion;
           if (gData.apkDownloadUrl) appState.apkDownloadUrl = gData.apkDownloadUrl;
           if (gData.reports) appState.reports = gData.reports;
+          if (lastSelectedSubjectIds) applySelectedSubjectIdsToSchedules(lastSelectedSubjectIds);
         }
+        ensureSubjectMasterIntegrity();
+        localStorage.setItem('jikanwari_pro_date_state', JSON.stringify(appState));
+        renderAll();
+        checkAppVersionUpdate();
+      });
 
-        if (appState.studentId) {
-          db.collection('schedules_v2').doc(appState.studentId).get().then(function(uDoc) {
-            if (uDoc.exists) {
-              const uData = uDoc.data();
-              if (uData.nickname !== undefined) appState.nickname = uData.nickname;
-              if (uData.studentClass) appState.studentClass = uData.studentClass;
-              if (uData.enrolledSubjectMasterIds) appState.enrolledSubjectMasterIds = uData.enrolledSubjectMasterIds;
-              if (uData.calendarActiveSubjectNames) appState.calendarActiveSubjectNames = uData.calendarActiveSubjectNames;
-
-              const selectedSet = new Set(uData.selectedSubjectIds || []);
-              appState.dateSchedules.forEach(function(d) {
-                d.periods.forEach(function(p) {
-                  if (p.subjects) {
-                    p.subjects.forEach(function(s) {
-                      s.selected = selectedSet.has(s.id);
-                    });
-                  }
-                });
-              });
+      if (appState.studentId) {
+        unsubscribeUserSync = db.collection('schedules_v2').doc(appState.studentId).onSnapshot(function(uDoc) {
+          if (uDoc.exists) {
+            const uData = uDoc.data();
+            if (uData.nickname !== undefined) appState.nickname = uData.nickname;
+            if (uData.studentClass) appState.studentClass = uData.studentClass;
+            if (uData.enrolledSubjectMasterIds) appState.enrolledSubjectMasterIds = uData.enrolledSubjectMasterIds;
+            if (uData.calendarActiveSubjectNames) appState.calendarActiveSubjectNames = uData.calendarActiveSubjectNames;
+            if (uData.progressData && Array.isArray(uData.progressData.subjects)) {
+              const currentSubTab = appState.progressData ? appState.progressData.activeSubTab : 'schooling';
+              appState.progressData = uData.progressData;
+              if (!appState.progressData.activeSubTab) appState.progressData.activeSubTab = currentSubTab || 'schooling';
             }
-            ensureSubjectMasterIntegrity();
-            renderAll();
-            checkAppVersionUpdate();
-          });
-        } else {
+            if (Array.isArray(uData.selectedSubjectIds)) {
+              lastSelectedSubjectIds = uData.selectedSubjectIds;
+              applySelectedSubjectIdsToSchedules(lastSelectedSubjectIds);
+            }
+          }
           ensureSubjectMasterIntegrity();
+          localStorage.setItem('jikanwari_pro_date_state', JSON.stringify(appState));
           renderAll();
           checkAppVersionUpdate();
-        }
-      });
+        });
+      }
     }
 
     function manualSyncWithCloud() {
@@ -1581,6 +1861,12 @@
       const activeIdx = (currentIndex >= 0) ? currentIndex : 0;
 
       const swipeTrack = document.getElementById('swipeTrack');
+      if (swipeTrack) {
+        visibleTabs.forEach(function(t) {
+          const sec = document.getElementById('content-' + t.id);
+          if (sec) swipeTrack.appendChild(sec);
+        });
+      }
       const allSections = document.querySelectorAll('.tab-content');
 
       allSections.forEach(function(sec) {
@@ -3603,6 +3889,7 @@
       renderNotices();
       renderChat();
       renderReportsList();
+      renderProgressTab();
       checkAppVersionUpdate();
       lucide.createIcons();
     }
@@ -3989,6 +4276,645 @@
 
       swipeArea.addEventListener('touchend', finishSwipe, { passive: true });
       swipeArea.addEventListener('touchcancel', finishSwipe, { passive: true });
+    }
+
+    /* =======================================================
+       PROGRESS TAB ENGINE (スクーリング出席 / レポート / 特別活動)
+       ======================================================= */
+    function escapeHtmlProg(str) {
+      return String(str || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    }
+
+    function normalizeProgText(str) {
+      return String(str || '')
+        .replace(/[Ａ-Ｚａ-ｚ０-９]/g, function(s) { return String.fromCharCode(s.charCodeAt(0) - 0xFEE0); })
+        .replace(/[\s　]/g, '')
+        .toLowerCase();
+    }
+
+    function formatDateToMD(dateStr) {
+      if (!dateStr) return '';
+      const m1 = String(dateStr).match(/(\d{4})-(\d{1,2})-(\d{1,2})/);
+      if (m1) return parseInt(m1[2], 10) + '/' + parseInt(m1[3], 10);
+      const m2 = String(dateStr).match(/(\d{1,2})\/(\d{1,2})/);
+      if (m2) return parseInt(m2[1], 10) + '/' + parseInt(m2[2], 10);
+      return String(dateStr);
+    }
+
+    function getTermFromDateStr(dateStr) {
+      const m = String(dateStr || '').match(/^\d{4}-(\d{1,2})-/);
+      if (!m) return 'kouki';
+      const month = parseInt(m[1], 10);
+      return (month >= 4 && month <= 9) ? 'zenki' : 'kouki';
+    }
+
+    function detectExplicitTerm(subjectName) {
+      const s = String(subjectName || '');
+      if (/[（(]前[）)]/.test(s)) return 'zenki';
+      if (/[（(]後[）)]/.test(s)) return 'kouki';
+      return null;
+    }
+
+    function stripTermAndCode(subjectName) {
+      return normalizeProgText(
+        String(subjectName || '')
+          .replace(/[（(][前後][）)]/g, '')
+          .replace(/\d{2}-\d{2}/g, '')
+      );
+    }
+
+    function getAutoSyncedAttendanceForRow(row) {
+      const matchKey = normalizeProgText(row.matchSubject || '');
+      if (!matchKey) return [];
+
+      const synced = [];
+      (appState.dateSchedules || []).forEach(function(dSchedule) {
+        const dateTerm = getTermFromDateStr(dSchedule.date);
+        (dSchedule.periods || []).forEach(function(pObj) {
+          if (!isPeriodInPast(dSchedule.date, pObj.time)) return;
+          const availSubs = getAvailableSubjectsForPeriod(dSchedule, pObj);
+          availSubs.forEach(function(sub) {
+            if (!sub.selected || sub.isCategoryGroup) return;
+
+            const explicitTerm = detectExplicitTerm(sub.name);
+            const effectiveTerm = explicitTerm || dateTerm;
+            if (row.term && row.term !== 'all' && row.term !== effectiveTerm) return;
+
+            const cleanSub = stripTermAndCode(sub.name);
+            const cleanMatch = stripTermAndCode(row.matchSubject);
+            if (cleanSub === cleanMatch || cleanSub === matchKey) {
+              synced.push({
+                label: formatDateToMD(dSchedule.date),
+                fullDate: dSchedule.date,
+                period: pObj.period,
+                source: 'auto'
+              });
+            }
+          });
+        });
+      });
+
+      return synced;
+    }
+
+    function getCombinedAttendanceEntries(row) {
+      const manual = (row.manualDates || []).map(function(d, idx) {
+        return { label: formatDateToMD(d), raw: d, source: 'manual', manualIdx: idx };
+      });
+      const auto = getAutoSyncedAttendanceForRow(row);
+
+      // 同じ日付（M/D）が手動登録にすでにある場合は、自動同期側の重複を除外
+      const manualCountMap = {};
+      manual.forEach(function(item) {
+        manualCountMap[item.label] = (manualCountMap[item.label] || 0) + 1;
+      });
+
+      const autoUsedMap = {};
+      const filteredAuto = [];
+      auto.forEach(function(item) {
+        const alreadyManual = manualCountMap[item.label] || 0;
+        const used = autoUsedMap[item.label] || 0;
+        if (used < alreadyManual) {
+          autoUsedMap[item.label] = used + 1;
+        } else {
+          filteredAuto.push(item);
+        }
+      });
+
+      return manual.concat(filteredAuto);
+    }
+
+    function touchProgressTimestamp() {
+      const now = new Date();
+      const y = now.getFullYear();
+      const m = String(now.getMonth() + 1).padStart(2, '0');
+      const d = String(now.getDate()).padStart(2, '0');
+      const hh = String(now.getHours()).padStart(2, '0');
+      const mm = String(now.getMinutes()).padStart(2, '0');
+      appState.progressData.updatedAt = y + '/' + m + '/' + d + ' ' + hh + ':' + mm;
+    }
+
+    function switchProgressSubTab(tabName) {
+      appState.progressData.activeSubTab = tabName;
+      saveState(false);
+    }
+
+    function renderProgressTab() {
+      ensureSubjectMasterIntegrity();
+      const pData = appState.progressData;
+      const isSchooling = (pData.activeSubTab !== 'report');
+
+      const btnSch = document.getElementById('progressSubTabSchooling');
+      const btnRep = document.getElementById('progressSubTabReport');
+      if (btnSch && btnRep) {
+        const activeCls = 'bg-amber-400 text-slate-900 border-amber-400 shadow-sm';
+        const inactiveCls = 'bg-slate-100 dark:bg-slate-800 text-indigo-700 dark:text-indigo-300 border-slate-200 dark:border-slate-700 hover:bg-slate-200 dark:hover:bg-slate-700';
+        btnSch.className = 'px-4 py-2 text-xs sm:text-sm font-bold rounded-t-lg border border-b-0 transition ' + (isSchooling ? activeCls : inactiveCls);
+        btnRep.className = 'px-4 py-2 text-xs sm:text-sm font-bold rounded-t-lg border border-b-0 transition ' + (!isSchooling ? activeCls : inactiveCls);
+      }
+
+      const updEl = document.getElementById('progressLastUpdatedText');
+      if (updEl) {
+        updEl.textContent = pData.updatedAt ? (pData.updatedAt + ' 更新') : '未更新（各自編集できます）';
+      }
+
+      const legendEl = document.getElementById('progressLegendArea');
+      if (legendEl) {
+        if (isSchooling) {
+          legendEl.innerHTML =
+            '<div class="flex flex-wrap items-center gap-2 text-slate-600 dark:text-slate-300">' +
+              '<span class="inline-flex items-center"><span class="w-2.5 h-2.5 rounded-full bg-emerald-500 mr-1"></span>時間割から自動同期</span>' +
+              '<span class="inline-flex items-center"><span class="w-2.5 h-2.5 rounded-full bg-slate-400 mr-1"></span>手動登録（マスをタップで編集）</span>' +
+            '</div>' +
+            '<span class="font-bold text-slate-700 dark:text-slate-200">右端：必要出席回数まで</span>';
+        } else {
+          legendEl.innerHTML =
+            '<div class="flex items-center space-x-1.5 mx-auto">' +
+              '<span class="px-3 py-1 rounded font-bold bg-sky-400 text-slate-900 border border-slate-400">合格</span>' +
+              '<span class="px-3 py-1 rounded font-bold bg-lime-400 text-slate-900 border border-slate-400">受付中</span>' +
+              '<span class="px-3 py-1 rounded font-bold bg-rose-600 text-white border border-rose-800">再提出</span>' +
+            '</div>';
+        }
+      }
+
+      const footEl = document.getElementById('progressFootnote');
+      if (footEl) {
+        footEl.textContent = isSchooling
+          ? '※赤線は、年間で出席すべき回数を示しています。時間割の「出席した講座」は 4〜9月＝前期 / 10〜3月＝後期 として自動反映されます。'
+          : '※日付はレポートを学校で最初に受け付けた日です。各マスをタップすると状態と日付を切り替えられます。';
+      }
+
+      const container = document.getElementById('progressMainContainer');
+      if (container) {
+        container.innerHTML = '';
+        if (pData.subjects.length === 0) {
+          container.innerHTML = '<div class="p-8 text-center text-xs font-bold text-slate-400 bg-slate-50 dark:bg-slate-800/50 rounded-xl border dark:border-slate-700">科目が登録されていません。「＋ 科目追加」から追加してください。</div>';
+        } else {
+          pData.subjects.forEach(function(row, idx) {
+            if (isSchooling) {
+              container.appendChild(buildSchoolingRowElement(row, idx, pData.subjects.length));
+            } else {
+              container.appendChild(buildReportRowElement(row, idx, pData.subjects.length));
+            }
+          });
+        }
+      }
+
+      renderTokkatsuSection();
+    }
+
+    function buildSchoolingRowElement(row, idx, totalRows) {
+      const entries = getCombinedAttendanceEntries(row);
+      const req = parseInt(row.reqSchooling, 10) || 0;
+      const remaining = req > 0 ? Math.max(0, req - entries.length) : null;
+      const cellCount = Math.max(10, req, entries.length);
+
+      const termBadge = row.term === 'zenki'
+        ? '<span class="text-[10px] px-1.5 py-0.5 rounded bg-sky-100 dark:bg-sky-950 text-sky-800 dark:text-sky-300 font-bold">前期 4-9月</span>'
+        : (row.term === 'kouki'
+          ? '<span class="text-[10px] px-1.5 py-0.5 rounded bg-amber-100 dark:bg-amber-950 text-amber-800 dark:text-amber-300 font-bold">後期 10-3月</span>'
+          : '<span class="text-[10px] px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 font-bold">通年</span>');
+
+      const remainBadge = remaining === null
+        ? '<span class="text-slate-400 text-xs">-</span>'
+        : (remaining === 0
+          ? '<span class="text-emerald-600 dark:text-emerald-400 font-bold text-sm">0</span>'
+          : '<span class="text-rose-600 dark:text-rose-400 font-bold text-sm">' + remaining + '</span>');
+
+      let cellsHtml = '';
+      for (let i = 0; i < cellCount; i++) {
+        const entry = entries[i];
+        const isRedLine = (req > 0 && (i + 1) === req);
+        const borderRight = isRedLine
+          ? 'border-r-[3px] border-r-rose-600 dark:border-r-rose-500'
+          : (i < cellCount - 1 ? 'border-r border-slate-300 dark:border-slate-700' : '');
+
+        let cellInner = '&nbsp;';
+        let cellBg = '';
+        if (entry) {
+          if (entry.source === 'auto') {
+            cellBg = 'bg-emerald-50/80 dark:bg-emerald-950/50 text-emerald-900 dark:text-emerald-200';
+            cellInner = '<span class="block leading-tight">' + escapeHtmlProg(entry.label) + '</span><span class="block w-1.5 h-1.5 rounded-full bg-emerald-500 mx-auto mt-0.5"></span>';
+          } else {
+            cellBg = 'text-slate-800 dark:text-slate-100';
+            cellInner = '<span class="block leading-tight">' + escapeHtmlProg(entry.label) + '</span>';
+          }
+        }
+
+        cellsHtml +=
+          '<button type="button" onclick="openProgressAttendanceModal(\'' + row.id + '\')" class="h-11 px-0.5 flex flex-col items-center justify-center text-[10px] sm:text-xs font-bold hover:bg-indigo-50 dark:hover:bg-slate-800 transition ' + borderRight + ' ' + cellBg + '">' +
+            cellInner +
+          '</button>';
+      }
+
+      const card = document.createElement('div');
+      card.className = 'border border-slate-400 dark:border-slate-700 rounded-lg overflow-hidden bg-white dark:bg-slate-900 shadow-sm';
+      card.innerHTML =
+        '<div class="flex items-center justify-between border-b border-slate-300 dark:border-slate-700 bg-slate-50/80 dark:bg-slate-800/70">' +
+          '<div class="flex items-center flex-wrap gap-1.5 px-2.5 py-1.5 flex-1 min-w-0">' +
+            '<span class="font-bold text-xs sm:text-sm text-slate-900 dark:text-slate-100 truncate">' + escapeHtmlProg(row.name) + '</span>' +
+            termBadge +
+          '</div>' +
+          '<div class="flex items-center shrink-0">' +
+            '<div class="flex items-center space-x-0.5 pr-1.5">' +
+              (idx > 0 ? '<button type="button" onclick="moveProgressSubject(\'' + row.id + '\', -1)" class="p-1 text-[10px] text-slate-500 hover:bg-slate-200 dark:hover:bg-slate-700 rounded" title="上へ">▲</button>' : '') +
+              (idx < totalRows - 1 ? '<button type="button" onclick="moveProgressSubject(\'' + row.id + '\', 1)" class="p-1 text-[10px] text-slate-500 hover:bg-slate-200 dark:hover:bg-slate-700 rounded" title="下へ">▼</button>' : '') +
+              '<button type="button" onclick="openProgressSubjectModal(\'' + row.id + '\')" class="p-1 text-xs text-indigo-600 dark:text-indigo-400 hover:bg-indigo-100 dark:hover:bg-slate-700 rounded" title="科目編集">✏️</button>' +
+            '</div>' +
+            '<div class="w-14 sm:w-16 self-stretch flex items-center justify-center border-l border-slate-400 dark:border-slate-600 bg-white dark:bg-slate-900 py-1.5">' +
+              remainBadge +
+            '</div>' +
+          '</div>' +
+        '</div>' +
+        '<div class="overflow-x-auto">' +
+          '<div class="grid min-w-[320px]" style="grid-template-columns: repeat(' + cellCount + ', minmax(0, 1fr));">' +
+            cellsHtml +
+          '</div>' +
+        '</div>';
+      return card;
+    }
+
+    function buildReportRowElement(row, idx, totalRows) {
+      const req = parseInt(row.reqReport, 10) || 0;
+      const slots = row.reportSlots || {};
+      const cellCount = Math.max(10, req);
+
+      let cellsHtml = '';
+      for (let i = 1; i <= cellCount; i++) {
+        const slot = slots[String(i)] || { status: 'none', date: '' };
+        const isRedLine = (req > 0 && i === req);
+        const borderRight = isRedLine
+          ? 'border-r-[3px] border-r-rose-600 dark:border-r-rose-500'
+          : (i < cellCount ? 'border-r border-slate-300 dark:border-slate-700' : '');
+
+        let badgeHtml = '';
+        if (slot.status === 'passed') {
+          badgeHtml = '<span class="w-full py-0.5 rounded bg-sky-400 text-slate-900 text-[10px] font-bold leading-tight truncate px-0.5">' + escapeHtmlProg(slot.date || '合格') + '</span>';
+        } else if (slot.status === 'pending') {
+          badgeHtml = '<span class="w-full py-0.5 rounded bg-lime-400 text-slate-900 text-[10px] font-bold leading-tight truncate px-0.5">' + escapeHtmlProg(slot.date || '受付') + '</span>';
+        } else if (slot.status === 'resubmit') {
+          badgeHtml = '<span class="w-full py-0.5 rounded bg-rose-600 text-white text-[10px] font-bold leading-tight truncate px-0.5">' + escapeHtmlProg(slot.date || '再提') + '</span>';
+        } else if (i <= req) {
+          badgeHtml = '<span class="text-slate-300 dark:text-slate-600 font-bold text-sm">' + i + '</span>';
+        } else {
+          badgeHtml = '&nbsp;';
+        }
+
+        cellsHtml +=
+          '<button type="button" onclick="openProgressReportModal(\'' + row.id + '\', ' + i + ')" class="h-11 px-0.5 flex items-center justify-center hover:bg-indigo-50 dark:hover:bg-slate-800 transition ' + borderRight + '">' +
+            badgeHtml +
+          '</button>';
+      }
+
+      const card = document.createElement('div');
+      card.className = 'border border-slate-400 dark:border-slate-700 rounded-lg overflow-hidden bg-white dark:bg-slate-900 shadow-sm';
+      card.innerHTML =
+        '<div class="flex items-center justify-between border-b border-slate-300 dark:border-slate-700 bg-slate-50/80 dark:bg-slate-800/70 px-2.5 py-1.5">' +
+          '<span class="font-bold text-xs sm:text-sm text-slate-900 dark:text-slate-100 truncate">' + escapeHtmlProg(row.name) + '</span>' +
+          '<div class="flex items-center space-x-0.5 shrink-0">' +
+            (idx > 0 ? '<button type="button" onclick="moveProgressSubject(\'' + row.id + '\', -1)" class="p-1 text-[10px] text-slate-500 hover:bg-slate-200 dark:hover:bg-slate-700 rounded">▲</button>' : '') +
+            (idx < totalRows - 1 ? '<button type="button" onclick="moveProgressSubject(\'' + row.id + '\', 1)" class="p-1 text-[10px] text-slate-500 hover:bg-slate-200 dark:hover:bg-slate-700 rounded">▼</button>' : '') +
+            '<button type="button" onclick="openProgressSubjectModal(\'' + row.id + '\')" class="p-1 text-xs text-indigo-600 dark:text-indigo-400 hover:bg-indigo-100 dark:hover:bg-slate-700 rounded" title="科目編集">✏️</button>' +
+          '</div>' +
+        '</div>' +
+        '<div class="overflow-x-auto">' +
+          '<div class="grid min-w-[320px]" style="grid-template-columns: repeat(' + cellCount + ', minmax(0, 1fr));">' +
+            cellsHtml +
+          '</div>' +
+        '</div>';
+      return card;
+    }
+
+    function renderTokkatsuSection() {
+      const hours = Number(appState.progressData.tokkatsuHours) || 0;
+      const totalEl = document.getElementById('tokkatsuTotalDisplay');
+      if (totalEl) totalEl.textContent = Number.isInteger(hours) ? String(hours) : hours.toFixed(1);
+
+      const barEl = document.getElementById('tokkatsuBarGrid');
+      if (!barEl) return;
+      barEl.innerHTML = '';
+
+      for (let i = 1; i <= 30; i++) {
+        const seg = document.createElement('div');
+        seg.className = 'h-5 rounded-[2px] overflow-hidden bg-slate-100 dark:bg-slate-800 border border-slate-200/70 dark:border-slate-700/70 flex';
+        if (hours >= i) {
+          seg.innerHTML = '<div class="w-full h-full bg-sky-300 dark:bg-sky-500"></div>';
+        } else if (hours > i - 1) {
+          const pct = Math.round((hours - (i - 1)) * 100);
+          seg.innerHTML = '<div class="h-full bg-sky-300 dark:bg-sky-500" style="width:' + pct + '%"></div>';
+        }
+        barEl.appendChild(seg);
+      }
+    }
+
+    function adjustTokkatsuHours(delta) {
+      const current = Number(appState.progressData.tokkatsuHours) || 0;
+      const next = Math.max(0, Math.round((current + delta) * 10) / 10);
+      appState.progressData.tokkatsuHours = next;
+      touchProgressTimestamp();
+      saveState(true);
+    }
+
+    function editTokkatsuHoursPrompt() {
+      const current = Number(appState.progressData.tokkatsuHours) || 0;
+      const val = prompt('特別活動出席時数（合計）を入力してください（例: 20.5）:', String(current));
+      if (val === null) return;
+      const num = parseFloat(val);
+      if (isNaN(num) || num < 0) {
+        alert('0以上の数値を入力してください。');
+        return;
+      }
+      appState.progressData.tokkatsuHours = Math.round(num * 10) / 10;
+      touchProgressTimestamp();
+      saveState(true);
+    }
+
+    function moveProgressSubject(subId, dir) {
+      const list = appState.progressData.subjects;
+      const idx = list.findIndex(function(s) { return s.id === subId; });
+      if (idx < 0) return;
+      const nextIdx = idx + dir;
+      if (nextIdx >= 0 && nextIdx < list.length) {
+        const tmp = list[idx];
+        list[idx] = list[nextIdx];
+        list[nextIdx] = tmp;
+        touchProgressTimestamp();
+        saveState(true);
+      }
+    }
+
+    /* Subject Add / Edit Modal */
+    function openProgressSubjectModal(subId) {
+      const dl = document.getElementById('progSubjectMasterDatalist');
+      if (dl) {
+        dl.innerHTML = '';
+        (appState.subjectMaster || []).forEach(function(m) {
+          const opt = document.createElement('option');
+          opt.value = m.name;
+          dl.appendChild(opt);
+        });
+      }
+
+      document.getElementById('progSubEditId').value = subId || '';
+      const delBtn = document.getElementById('progSubDeleteBtn');
+      const titleEl = document.getElementById('progSubModalTitle');
+
+      if (subId) {
+        const row = appState.progressData.subjects.find(function(s) { return s.id === subId; });
+        if (!row) return;
+        if (titleEl) titleEl.innerHTML = '<i data-lucide="edit-3" class="w-5 h-5 mr-2 text-indigo-600"></i> 進捗科目の編集';
+        if (delBtn) delBtn.classList.remove('hidden');
+        document.getElementById('progSubNameInput').value = row.name || '';
+        document.getElementById('progSubMatchInput').value = row.matchSubject || '';
+        document.getElementById('progSubTermSelect').value = row.term || 'all';
+        document.getElementById('progSubReqSchooling').value = row.reqSchooling !== undefined ? row.reqSchooling : 1;
+        document.getElementById('progSubReqReport').value = row.reqReport !== undefined ? row.reqReport : 3;
+      } else {
+        if (titleEl) titleEl.innerHTML = '<i data-lucide="plus-circle" class="w-5 h-5 mr-2 text-indigo-600"></i> 新しい進捗科目を追加';
+        if (delBtn) delBtn.classList.add('hidden');
+        document.getElementById('progSubNameInput').value = '';
+        document.getElementById('progSubMatchInput').value = '';
+        document.getElementById('progSubTermSelect').value = getTermFromDateStr(getTodayStr());
+        document.getElementById('progSubReqSchooling').value = 1;
+        document.getElementById('progSubReqReport').value = 3;
+      }
+
+      document.getElementById('progressSubjectModal').classList.remove('hidden');
+      lucide.createIcons();
+    }
+
+    function closeProgressSubjectModal() {
+      document.getElementById('progressSubjectModal').classList.add('hidden');
+    }
+
+    function saveProgressSubjectModal() {
+      const editId = document.getElementById('progSubEditId').value;
+      const name = document.getElementById('progSubNameInput').value.trim();
+      if (!name) {
+        alert('表示する科目名を入力してください。');
+        return;
+      }
+      const matchSubject = document.getElementById('progSubMatchInput').value.trim();
+      const term = document.getElementById('progSubTermSelect').value;
+      const reqSchooling = Math.max(0, parseInt(document.getElementById('progSubReqSchooling').value, 10) || 0);
+      const reqReport = Math.max(0, parseInt(document.getElementById('progSubReqReport').value, 10) || 0);
+
+      if (editId) {
+        const row = appState.progressData.subjects.find(function(s) { return s.id === editId; });
+        if (row) {
+          row.name = name;
+          row.matchSubject = matchSubject;
+          row.term = term;
+          row.reqSchooling = reqSchooling;
+          row.reqReport = reqReport;
+        }
+      } else {
+        appState.progressData.subjects.push({
+          id: 'prog_' + Date.now(),
+          name: name,
+          matchSubject: matchSubject,
+          term: term,
+          reqSchooling: reqSchooling,
+          reqReport: reqReport,
+          manualDates: [],
+          reportSlots: {}
+        });
+      }
+
+      touchProgressTimestamp();
+      closeProgressSubjectModal();
+      saveState(true);
+    }
+
+    function deleteProgressSubject() {
+      const editId = document.getElementById('progSubEditId').value;
+      if (!editId) return;
+      if (confirm('この科目を進捗表から削除しますか？')) {
+        appState.progressData.subjects = appState.progressData.subjects.filter(function(s) { return s.id !== editId; });
+        touchProgressTimestamp();
+        closeProgressSubjectModal();
+        saveState(true);
+      }
+    }
+
+    /* Attendance Detail Modal */
+    function openProgressAttendanceModal(subId) {
+      const row = appState.progressData.subjects.find(function(s) { return s.id === subId; });
+      if (!row) return;
+      document.getElementById('progAttSubId').value = subId;
+      document.getElementById('progAttModalTitle').innerHTML = '<i data-lucide="calendar-check" class="w-5 h-5 mr-2 text-emerald-600"></i> ' + escapeHtmlProg(row.name);
+      document.getElementById('progAttAddDateInput').value = getTodayStr();
+      renderProgressAttendanceModalList(row);
+      document.getElementById('progressAttendanceModal').classList.remove('hidden');
+      lucide.createIcons();
+    }
+
+    function closeProgressAttendanceModal() {
+      document.getElementById('progressAttendanceModal').classList.add('hidden');
+    }
+
+    function renderProgressAttendanceModalList(row) {
+      const listEl = document.getElementById('progAttEntriesList');
+      if (!listEl) return;
+      const entries = getCombinedAttendanceEntries(row);
+      listEl.innerHTML = '';
+
+      if (entries.length === 0) {
+        listEl.innerHTML = '<div class="p-4 text-center text-slate-400 font-bold bg-slate-50 dark:bg-slate-800 rounded-lg">出席履歴はまだありません。</div>';
+        return;
+      }
+
+      entries.forEach(function(item) {
+        const div = document.createElement('div');
+        div.className = 'flex items-center justify-between p-2 rounded-lg border dark:border-slate-700 bg-slate-50 dark:bg-slate-800';
+        if (item.source === 'auto') {
+          div.innerHTML =
+            '<div class="flex items-center space-x-2">' +
+              '<span class="font-bold text-slate-800 dark:text-slate-100">' + escapeHtmlProg(item.label) + '</span>' +
+              '<span class="text-[10px] px-1.5 py-0.5 rounded bg-emerald-100 dark:bg-emerald-950 text-emerald-800 dark:text-emerald-300 font-bold">時間割から自動同期 (' + escapeHtmlProg(item.period) + ')</span>' +
+            '</div>' +
+            '<span class="text-[10px] text-slate-400">時間割側で変更</span>';
+        } else {
+          div.innerHTML =
+            '<div class="flex items-center space-x-2">' +
+              '<span class="font-bold text-slate-800 dark:text-slate-100">' + escapeHtmlProg(item.label) + '</span>' +
+              '<span class="text-[10px] px-1.5 py-0.5 rounded bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-200 font-bold">手動登録</span>' +
+            '</div>' +
+            '<button type="button" onclick="removeManualAttendanceDate(\'' + row.id + '\', ' + item.manualIdx + ')" class="text-rose-600 dark:text-rose-400 font-bold px-2 py-0.5 rounded hover:bg-rose-50 dark:hover:bg-slate-700">削除</button>';
+        }
+        listEl.appendChild(div);
+      });
+    }
+
+    function addManualAttendanceDate() {
+      const subId = document.getElementById('progAttSubId').value;
+      const dateVal = document.getElementById('progAttAddDateInput').value;
+      if (!dateVal) return;
+      const row = appState.progressData.subjects.find(function(s) { return s.id === subId; });
+      if (!row) return;
+      if (!Array.isArray(row.manualDates)) row.manualDates = [];
+      row.manualDates.push(formatDateToMD(dateVal));
+      touchProgressTimestamp();
+      saveState(true);
+      renderProgressAttendanceModalList(row);
+    }
+
+    function removeManualAttendanceDate(subId, manualIdx) {
+      const row = appState.progressData.subjects.find(function(s) { return s.id === subId; });
+      if (!row || !Array.isArray(row.manualDates)) return;
+      row.manualDates.splice(manualIdx, 1);
+      touchProgressTimestamp();
+      saveState(true);
+      renderProgressAttendanceModalList(row);
+    }
+
+    /* Report Slot Edit Modal */
+    let tempProgressReportStatus = 'none';
+
+    function openProgressReportModal(subId, slotIdx) {
+      const row = appState.progressData.subjects.find(function(s) { return s.id === subId; });
+      if (!row) return;
+      document.getElementById('progRepSubId').value = subId;
+      document.getElementById('progRepSlotIdx').value = String(slotIdx);
+      document.getElementById('progRepModalTitle').innerHTML = '<i data-lucide="file-check" class="w-5 h-5 mr-2 text-sky-600"></i> ' + escapeHtmlProg(row.name) + '（第' + slotIdx + '回）';
+
+      const slot = (row.reportSlots && row.reportSlots[String(slotIdx)]) ? row.reportSlots[String(slotIdx)] : { status: 'none', date: '' };
+      document.getElementById('progRepDateText').value = slot.date || formatDateToMD(getTodayStr());
+      selectProgressReportStatus(slot.status || 'none');
+
+      document.getElementById('progressReportModal').classList.remove('hidden');
+      lucide.createIcons();
+    }
+
+    function closeProgressReportModal() {
+      document.getElementById('progressReportModal').classList.add('hidden');
+    }
+
+    function selectProgressReportStatus(status) {
+      tempProgressReportStatus = status;
+      const btns = document.querySelectorAll('.prog-rep-status-btn');
+      btns.forEach(function(b) {
+        const st = b.getAttribute('data-status');
+        const active = (st === status);
+        if (st === 'passed') {
+          b.className = 'prog-rep-status-btn p-2 rounded-lg font-bold border transition ' + (active ? 'bg-sky-400 text-slate-900 border-slate-900 ring-2 ring-sky-500' : 'bg-sky-50 dark:bg-slate-800 text-sky-800 dark:text-sky-300 border-sky-200 dark:border-slate-700');
+        } else if (st === 'pending') {
+          b.className = 'prog-rep-status-btn p-2 rounded-lg font-bold border transition ' + (active ? 'bg-lime-400 text-slate-900 border-slate-900 ring-2 ring-lime-500' : 'bg-lime-50 dark:bg-slate-800 text-lime-800 dark:text-lime-300 border-lime-200 dark:border-slate-700');
+        } else if (st === 'resubmit') {
+          b.className = 'prog-rep-status-btn p-2 rounded-lg font-bold border transition ' + (active ? 'bg-rose-600 text-white border-rose-900 ring-2 ring-rose-500' : 'bg-rose-50 dark:bg-slate-800 text-rose-700 dark:text-rose-300 border-rose-200 dark:border-slate-700');
+        } else {
+          b.className = 'prog-rep-status-btn p-2 rounded-lg font-bold border transition ' + (active ? 'bg-slate-700 text-white border-slate-900 ring-2 ring-slate-500' : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-300 dark:border-slate-700');
+        }
+      });
+
+      const dateWrap = document.getElementById('progRepDateWrapper');
+      if (dateWrap) dateWrap.classList.toggle('hidden', status === 'none');
+    }
+
+    function setProgressReportDateToday() {
+      document.getElementById('progRepDateText').value = formatDateToMD(getTodayStr());
+    }
+
+    function saveProgressReportModal() {
+      const subId = document.getElementById('progRepSubId').value;
+      const slotIdx = document.getElementById('progRepSlotIdx').value;
+      const row = appState.progressData.subjects.find(function(s) { return s.id === subId; });
+      if (!row) return;
+      if (!row.reportSlots) row.reportSlots = {};
+
+      if (tempProgressReportStatus === 'none') {
+        delete row.reportSlots[slotIdx];
+      } else {
+        const dText = document.getElementById('progRepDateText').value.trim() || formatDateToMD(getTodayStr());
+        row.reportSlots[slotIdx] = { status: tempProgressReportStatus, date: dText };
+      }
+
+      touchProgressTimestamp();
+      closeProgressReportModal();
+      saveState(true);
+    }
+
+    /* JSON Import / Export Modal */
+    function openProgressJsonModal() {
+      document.getElementById('progressJsonTextarea').value = JSON.stringify(appState.progressData, null, 2);
+      document.getElementById('progressJsonModal').classList.remove('hidden');
+      lucide.createIcons();
+    }
+
+    function closeProgressJsonModal() {
+      document.getElementById('progressJsonModal').classList.add('hidden');
+    }
+
+    function copyProgressJson() {
+      const ta = document.getElementById('progressJsonTextarea');
+      ta.select();
+      document.execCommand('copy');
+      alert('進捗データのJSONをコピーしました。');
+    }
+
+    function importProgressJson() {
+      const raw = document.getElementById('progressJsonTextarea').value.trim();
+      try {
+        const parsed = JSON.parse(raw);
+        if (!parsed || !Array.isArray(parsed.subjects)) {
+          alert('subjects 配列を含む正しいJSONを指定してください。');
+          return;
+        }
+        if (confirm('現在の進捗データをこのJSONの内容で上書きし、クラウドに同期しますか？')) {
+          appState.progressData = {
+            activeSubTab: parsed.activeSubTab || appState.progressData.activeSubTab || 'schooling',
+            tokkatsuHours: Number(parsed.tokkatsuHours) || 0,
+            updatedAt: parsed.updatedAt || '',
+            subjects: parsed.subjects
+          };
+          if (!appState.progressData.updatedAt) touchProgressTimestamp();
+          closeProgressJsonModal();
+          saveState(true);
+          alert('進捗データを読み込み、同期しました！');
+        }
+      } catch (e) {
+        alert('JSONの形式が正しくありません: ' + e.message);
+      }
     }
 
     document.addEventListener('DOMContentLoaded', function() {
