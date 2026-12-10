@@ -1243,9 +1243,9 @@
         </div>
 
         <div id="progRepDateWrapper">
-          <label class="block font-bold text-slate-700 dark:text-slate-300 mb-1">最初に受け付けた日（例: 12/8）</label>
+          <label class="block font-bold text-slate-700 dark:text-slate-300 mb-1">最初に受け付けた日</label>
           <div class="flex space-x-2">
-            <input type="text" id="progRepDateText" placeholder="例: 12/8" class="flex-1 border dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100 rounded-lg p-2 font-bold">
+            <input type="date" id="progRepDateText" class="flex-1 border dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100 rounded-lg p-2 font-bold dark:[color-scheme:dark]">
             <button type="button" onclick="setProgressReportDateToday()" class="px-2.5 py-1.5 bg-slate-100 dark:bg-slate-800 border dark:border-slate-700 rounded-lg font-bold shrink-0">今日</button>
           </div>
         </div>
@@ -1285,7 +1285,7 @@
         <button onclick="closeProgressReportBulkModal()" class="text-slate-400 hover:text-slate-600"><i data-lucide="x" class="w-5 h-5"></i></button>
       </h3>
       <input type="hidden" id="progRepBulkSubId">
-      <p class="text-xs text-slate-500 dark:text-slate-400 shrink-0">各回の状態と受付日（例: 12/8）をまとめて書き込み・変更できます。</p>
+      <p class="text-xs text-slate-500 dark:text-slate-400 shrink-0">各回の状態と受付日をカレンダーからまとめて変更できます。</p>
       <div id="progRepBulkRows" class="space-y-2 overflow-y-auto pr-1 flex-1 text-xs"></div>
       <div class="flex justify-between items-center pt-2 border-t dark:border-slate-800 shrink-0">
         <button type="button" onclick="addProgressReportBulkRow()" class="px-2.5 py-1.5 rounded-lg text-xs font-bold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 border dark:border-slate-700">＋ 枠を追加</button>
@@ -5606,18 +5606,19 @@
     function appendProgressReportBulkRow(slotNum, status, dateStr) {
       const container = document.getElementById('progRepBulkRows');
       if (!container) return;
+      const isoVal = dateStr ? mdToIsoDateForInput(dateStr) : '';
       const div = document.createElement('div');
-      div.className = 'prog-bulk-rep-row flex items-center space-x-2 p-2 rounded-lg border dark:border-slate-700 bg-slate-50 dark:bg-slate-800';
+      div.className = 'prog-bulk-rep-row flex items-center gap-1.5 p-2 rounded-lg border dark:border-slate-700 bg-slate-50 dark:bg-slate-800';
       div.setAttribute('data-slot-idx', String(slotNum));
       div.innerHTML =
-        '<span class="font-bold text-slate-700 dark:text-slate-200 w-10 shrink-0">第' + slotNum + '回</span>' +
-        '<select onchange="onBulkReportStatusChange(this)" class="prog-bulk-status border dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-100 rounded p-1.5 font-bold flex-1">' +
+        '<span class="font-bold text-slate-700 dark:text-slate-200 w-9 shrink-0">第' + slotNum + '回</span>' +
+        '<select onchange="onBulkReportStatusChange(this)" class="prog-bulk-status border dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-100 rounded p-1.5 font-bold flex-1 min-w-0">' +
           '<option value="none" ' + (status === 'none' ? 'selected' : '') + '>未提出</option>' +
           '<option value="pending" ' + (status === 'pending' ? 'selected' : '') + '>受付中（緑）</option>' +
           '<option value="passed" ' + (status === 'passed' ? 'selected' : '') + '>合格（青）</option>' +
           '<option value="resubmit" ' + (status === 'resubmit' ? 'selected' : '') + '>再提出（赤）</option>' +
         '</select>' +
-        '<input type="text" value="' + escapeHtmlProg(dateStr) + '" placeholder="例: 12/8" class="prog-bulk-date w-20 border dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-100 rounded p-1.5 font-bold text-center">';
+        '<input type="date" value="' + escapeHtmlProg(isoVal) + '" class="prog-bulk-date w-32 border dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-100 rounded p-1.5 text-[11px] font-bold shrink-0 dark:[color-scheme:dark]">';
       container.appendChild(div);
     }
 
@@ -5626,7 +5627,7 @@
       if (!rowEl) return;
       const dateInput = rowEl.querySelector('.prog-bulk-date');
       if (selectEl.value !== 'none' && dateInput && !dateInput.value.trim()) {
-        dateInput.value = formatDateToMD(getTodayStr());
+        dateInput.value = getTodayStr();
       }
     }
 
@@ -5651,7 +5652,7 @@
         const st = el.querySelector('.prog-bulk-status').value;
         const dt = el.querySelector('.prog-bulk-date').value.trim();
         if (st !== 'none') {
-          newSlots[idx] = { status: st, date: dt || todayMD };
+          newSlots[idx] = { status: st, date: dt ? formatDateToMD(dt) : todayMD };
         }
       });
 
@@ -5664,6 +5665,27 @@
     /* Report Slot Edit Modal */
     let tempProgressReportStatus = 'none';
 
+    function mdToIsoDateForInput(dateStr) {
+      const s = String(dateStr || '').trim();
+      if (!s) return '';
+      const iso = s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})$/);
+      if (iso) {
+        return iso[1] + '-' + String(parseInt(iso[2], 10)).padStart(2, '0') + '-' + String(parseInt(iso[3], 10)).padStart(2, '0');
+      }
+      const md = s.match(/(\d{1,2})\s*[\/\-月]\s*(\d{1,2})/);
+      if (md) {
+        const m = parseInt(md[1], 10);
+        const d = parseInt(md[2], 10);
+        const now = new Date();
+        const curYear = now.getFullYear();
+        const curMonth = now.getMonth() + 1;
+        const academicStartYear = curMonth >= 4 ? curYear : (curYear - 1);
+        const targetYear = m >= 4 ? academicStartYear : (academicStartYear + 1);
+        return targetYear + '-' + String(m).padStart(2, '0') + '-' + String(d).padStart(2, '0');
+      }
+      return getTodayStr();
+    }
+
     function openProgressReportModal(subId, slotIdx) {
       const row = appState.progressData.subjects.find(function(s) { return s.id === subId; });
       if (!row) return;
@@ -5672,7 +5694,7 @@
       document.getElementById('progRepModalTitle').innerHTML = '<i data-lucide="file-check" class="w-5 h-5 mr-2 text-sky-600"></i> ' + escapeHtmlProg(row.name) + '（第' + slotIdx + '回）';
 
       const slot = (row.reportSlots && row.reportSlots[String(slotIdx)]) ? row.reportSlots[String(slotIdx)] : { status: 'none', date: '' };
-      document.getElementById('progRepDateText').value = slot.date || formatDateToMD(getTodayStr());
+      document.getElementById('progRepDateText').value = slot.date ? mdToIsoDateForInput(slot.date) : getTodayStr();
       selectProgressReportStatus(slot.status || 'none');
 
       document.getElementById('progressReportModal').classList.remove('hidden');
@@ -5705,7 +5727,7 @@
     }
 
     function setProgressReportDateToday() {
-      document.getElementById('progRepDateText').value = formatDateToMD(getTodayStr());
+      document.getElementById('progRepDateText').value = getTodayStr();
     }
 
     function saveProgressReportModal() {
@@ -5718,7 +5740,8 @@
       if (tempProgressReportStatus === 'none') {
         delete row.reportSlots[slotIdx];
       } else {
-        const dText = document.getElementById('progRepDateText').value.trim() || formatDateToMD(getTodayStr());
+        const rawDate = document.getElementById('progRepDateText').value.trim();
+        const dText = rawDate ? formatDateToMD(rawDate) : formatDateToMD(getTodayStr());
         row.reportSlots[slotIdx] = { status: tempProgressReportStatus, date: dText };
       }
 
