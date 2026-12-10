@@ -31,6 +31,18 @@ jobs:
       - name: Setup Gradle Environment
         uses: gradle/actions/setup-gradle@v4
 
+      - name: Restore Fixed Debug Keystore
+        env:
+          KEYSTORE_B64: ${{ secrets.ANDROID_DEBUG_KEYSTORE_B64 }}
+        run: |
+          if [ -z "$KEYSTORE_B64" ]; then
+            echo "ERROR: Secret ANDROID_DEBUG_KEYSTORE_B64 が設定されていません。"
+            exit 1
+          fi
+          mkdir -p ~/.android
+          echo "$KEYSTORE_B64" | base64 -d > ~/.android/debug.keystore
+          keytool -list -keystore ~/.android/debug.keystore -storepass android
+
       - name: Prepare Web Assets Folder
         run: |
           mkdir -p www
@@ -48,6 +60,12 @@ jobs:
           fi
           npx cap add android
 
+      - name: Bump Android versionCode & versionName
+        run: |
+          sed -i "s/versionCode 1/versionCode ${{ github.run_number }}/g" android/app/build.gradle
+          sed -i "s/versionName \"1.0\"/versionName \"1.1.${{ github.run_number }}\"/g" android/app/build.gradle
+          grep -E "versionCode|versionName" android/app/build.gradle
+
       - name: Sync Web Assets to Android App
         run: |
           npx cap sync android
@@ -63,7 +81,7 @@ jobs:
         with:
           tag_name: latest
           name: "時間割プロ 最新版 (APK)"
-          body: "厚木清南高校通信制 家族共有時間割アプリの最新ビルドです。"
+          body: "厚木清南高校通信制 家族共有時間割アプリの最新ビルドです（ビルド #${{ github.run_number }}）。"
           files: android/app/build/outputs/apk/debug/app-debug.apk
           make_latest: true
         env:
