@@ -4340,7 +4340,6 @@
         document.getElementById('todayDateTitle').textContent = currentSchedule.date + ' 【' + currentSchedule.title + '】';
         document.getElementById('todayDateSub').textContent = '日付ごとの専用時間割';
         let attendCount = 0;
-        const unselectedCategorySlots = [];
 
         currentSchedule.periods.forEach(function(p) {
           const availSubs = getAvailableSubjectsForPeriod(currentSchedule, p);
@@ -4383,11 +4382,6 @@
               '</div>';
             todayList.appendChild(card);
           });
-
-          // 未選択の教科グループ枠（火曜スクーリング等）を控えておき、この画面からも選べるようにする
-          availSubs.filter(function(s) { return s.isCategoryGroup && !s.selected; }).forEach(function(catSub) {
-            unselectedCategorySlots.push({ period: p.period, time: p.time, sub: catSub });
-          });
         });
 
         if (attendCount === 0) {
@@ -4395,29 +4389,6 @@
             '<div class="bg-slate-50 dark:bg-slate-800/50 rounded-xl p-6 text-center text-xs font-bold text-slate-400 border border-slate-200 dark:border-slate-800">' +
               'この開講日に登録・選択された受講予定コマはありません。' +
             '</div>';
-        }
-
-        if (unselectedCategorySlots.length > 0) {
-          const quickBox = document.createElement('div');
-          quickBox.className = 'mt-3 p-3 rounded-xl border border-purple-200 dark:border-purple-900/60 bg-purple-50/50 dark:bg-slate-800/60 space-y-2';
-          quickBox.innerHTML =
-            '<div class="text-xs font-bold text-purple-900 dark:text-purple-300 flex items-center">' +
-              '<i data-lucide="book-open-check" class="w-4 h-4 mr-1.5"></i> 教科グループから受講教科を選ぶ' +
-            '</div>' +
-            '<div class="flex flex-wrap gap-1.5" id="todayQuickCatPickerArea"></div>';
-          todayList.appendChild(quickBox);
-
-          const btnArea = quickBox.querySelector('#todayQuickCatPickerArea');
-          unselectedCategorySlots.forEach(function(item) {
-            const btn = document.createElement('button');
-            btn.type = 'button';
-            btn.onclick = function() {
-              openCategorySubjectPickerModal(currentSchedule.date, item.period, item.sub.categoryId);
-            };
-            btn.className = 'px-2.5 py-1.5 rounded-lg bg-white dark:bg-slate-900 border border-purple-300 dark:border-slate-700 text-xs font-bold text-slate-800 dark:text-slate-100 hover:bg-purple-100 dark:hover:bg-slate-800 shadow-sm transition';
-            btn.textContent = item.period + '：' + item.sub.name + '（＋教科を選ぶ）';
-            btnArea.appendChild(btn);
-          });
         }
 
         document.getElementById('summaryAttend').textContent = attendCount + ' コマ';
@@ -5877,10 +5848,21 @@
       }
     }
 
+    function getWidgetBridgePlugin() {
+      const cap = window.Capacitor;
+      if (!cap) return null;
+      if (typeof cap.registerPlugin === 'function') {
+        if (!window.__widgetBridgePlugin) {
+          window.__widgetBridgePlugin = cap.registerPlugin('WidgetBridge');
+        }
+        return window.__widgetBridgePlugin;
+      }
+      return (cap.Plugins && cap.Plugins.WidgetBridge) ? cap.Plugins.WidgetBridge : null;
+    }
+
     function syncTodayWidgetData() {
       try {
-        const cap = window.Capacitor;
-        const bridge = cap && cap.Plugins ? cap.Plugins.WidgetBridge : null;
+        const bridge = getWidgetBridgePlugin();
         if (!bridge || typeof bridge.updateWidget !== 'function') return;
 
         const payload = {};
@@ -5905,12 +5887,15 @@
         const hh = String(now.getHours()).padStart(2, '0');
         const mm = String(now.getMinutes()).padStart(2, '0');
 
-        bridge.updateWidget({
+        const result = bridge.updateWidget({
           payloadJson: JSON.stringify(payload),
           updatedAt: hh + ':' + mm
-        }).catch(function(err) {
-          console.warn('Widget update failed:', err);
         });
+        if (result && typeof result.catch === 'function') {
+          result.catch(function(err) {
+            console.warn('Widget update failed:', err);
+          });
+        }
       } catch (e) {
         console.warn('syncTodayWidgetData skipped:', e);
       }

@@ -36,6 +36,19 @@ public class TodayWidgetProvider extends AppWidgetProvider {
     }
 
     @Override
+    public void onReceive(Context context, Intent intent) {
+        super.onReceive(context, intent);
+        if (intent != null && intent.getAction() != null) {
+            String act = intent.getAction();
+            if (Intent.ACTION_DATE_CHANGED.equals(act)
+                    || Intent.ACTION_TIME_CHANGED.equals(act)
+                    || Intent.ACTION_TIMEZONE_CHANGED.equals(act)) {
+                refreshAllWidgets(context);
+            }
+        }
+    }
+
+    @Override
     public void onUpdate(Context context, AppWidgetManager appWidgetManager, int[] appWidgetIds) {
         for (int appWidgetId : appWidgetIds) {
             updateAppWidget(context, appWidgetManager, appWidgetId);
@@ -61,24 +74,24 @@ public class TodayWidgetProvider extends AppWidgetProvider {
     static void updateAppWidget(Context context, AppWidgetManager appWidgetManager, int appWidgetId) {
         RemoteViews views = new RemoteViews(context.getPackageName(), R.layout.widget_today_schedule);
 
-        TimeZone tz = TimeZone.getTimeZone("Asia/Tokyo");
-        Calendar now = Calendar.getInstance(tz);
-        SimpleDateFormat isoFmt = new SimpleDateFormat("yyyy-MM-dd", Locale.JAPAN);
-        isoFmt.setTimeZone(tz);
-        String todayKey = isoFmt.format(now.getTime());
-        String todayDisp = formatDisplayDate(todayKey);
+        try {
+            TimeZone tz = TimeZone.getTimeZone("Asia/Tokyo");
+            Calendar now = Calendar.getInstance(tz);
+            SimpleDateFormat isoFmt = new SimpleDateFormat("yyyy-MM-dd", Locale.JAPAN);
+            isoFmt.setTimeZone(tz);
+            String todayKey = isoFmt.format(now.getTime());
+            String todayDisp = formatDisplayDate(todayKey);
 
-        SharedPreferences prefs = context.getSharedPreferences(WidgetBridgePlugin.PREFS_NAME, Context.MODE_PRIVATE);
-        String payloadStr = prefs.getString("payloadJson", "");
-        String updatedAt = prefs.getString("updatedAt", "");
+            SharedPreferences prefs = context.getSharedPreferences(WidgetBridgePlugin.PREFS_NAME, Context.MODE_PRIVATE);
+            String payloadStr = prefs.getString("payloadJson", "");
+            String updatedAt = prefs.getString("updatedAt", "");
 
-        String titleText = "📅 " + todayDisp + " 今日の予定";
-        String badgeText = "0コマ";
-        String subtitleText = "時間割プロ";
-        String bodyText = "アプリを一度開くと、今日の予定がここに自動表示されます。";
+            String titleText = "📅 " + todayDisp + " 今日の予定";
+            String badgeText = "0コマ";
+            String subtitleText = "時間割プロ";
+            String bodyText = "アプリを一度開くと、今日の予定がここに自動表示されます。";
 
-        if (payloadStr != null && !payloadStr.trim().isEmpty()) {
-            try {
+            if (payloadStr != null && !payloadStr.trim().isEmpty()) {
                 JSONObject root = new JSONObject(payloadStr);
                 if (root.has(todayKey)) {
                     JSONObject dayObj = root.getJSONObject(todayKey);
@@ -133,20 +146,20 @@ public class TodayWidgetProvider extends AppWidgetProvider {
                     }
                     bodyText = sb.toString();
                 }
-            } catch (Exception e) {
-                bodyText = "予定データの読み込みに失敗しました。アプリを開いて同期してください。";
             }
+
+            views.setTextViewText(R.id.widget_title, titleText);
+            views.setTextViewText(R.id.widget_badge, badgeText);
+            views.setTextViewText(R.id.widget_subtitle, subtitleText);
+            views.setTextViewText(R.id.widget_body, bodyText);
+
+            String footer = (updatedAt != null && !updatedAt.isEmpty())
+                ? ("同期 " + updatedAt + " ・ タップで開く")
+                : "タップして時間割プロを開く";
+            views.setTextViewText(R.id.widget_footer, footer);
+        } catch (Exception e) {
+            views.setTextViewText(R.id.widget_body, "予定データの読み込みに失敗しました。アプリを開いて同期してください。");
         }
-
-        views.setTextViewText(R.id.widget_title, titleText);
-        views.setTextViewText(R.id.widget_badge, badgeText);
-        views.setTextViewText(R.id.widget_subtitle, subtitleText);
-        views.setTextViewText(R.id.widget_body, bodyText);
-
-        String footer = (updatedAt != null && !updatedAt.isEmpty())
-            ? ("同期 " + updatedAt + " ・ タップで開く")
-            : "タップして時間割プロを開く";
-        views.setTextViewText(R.id.widget_footer, footer);
 
         Intent launchIntent = new Intent(context, MainActivity.class);
         launchIntent.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP);
