@@ -199,7 +199,19 @@
 
   <!-- Swipe Container and Main Section Layout -->
   <div id="swipeArea" class="w-full swipe-container">
-    <main id="swipeTrack" class="flex min-h-[calc(100vh-8rem)] transition-transform duration-300 ease-out">
+      <!-- Guest (00000) Read-Only Lock Banner -->
+  <div id="guestLockBanner" class="hidden bg-amber-50 dark:bg-amber-950/90 border-b border-amber-300 dark:border-amber-800 px-3 py-2">
+    <div class="max-w-4xl mx-auto flex flex-wrap items-center justify-between gap-2 text-xs">
+      <div class="flex items-center space-x-1.5 text-amber-900 dark:text-amber-200 font-bold">
+        <span>🔒</span>
+        <span>生徒番号「00000」は初期データのため設定・保存できません。自分の生徒番号を登録してください。</span>
+      </div>
+      <button type="button" onclick="openStudentIdSetupFromBanner()" class="bg-amber-500 hover:bg-amber-600 text-slate-950 font-bold px-3 py-1 rounded-lg shadow-sm shrink-0 active:scale-95 transition">
+        生徒番号を登録
+      </button>
+    </div>
+  </div>
+<main id="swipeTrack" class="flex min-h-[calc(100vh-8rem)] transition-transform duration-300 ease-out">
 
       <!-- Section 1: Today's Schedule Tab -->
       <section id="content-today" class="tab-content shrink-0 w-full p-4 space-y-4">
@@ -1488,7 +1500,7 @@
     const todayStr = getTodayStr();
 
     const initialAppState = {
-      studentId: 'C00000',
+      studentId: '00000',
       nickname: '',
       studentClass: 'C1',
       classList: defaultClassList,
@@ -1592,7 +1604,65 @@
     if (appState.nickname === undefined) appState.nickname = '';
     if (!appState.dateScheduleSelectedDate) appState.dateScheduleSelectedDate = todayStr;
 
-    function ensureSubjectMasterIntegrity() {
+        /* =======================================================
+       DEFAULT GUEST (00000) LOCK & EMPTY INITIAL DATA ENGINE
+       ======================================================= */
+    const DEFAULT_GUEST_STUDENT_ID = '00000';
+
+    function isDefaultGuestStudentId(id) {
+      const v = String(id !== undefined ? id : (appState && appState.studentId !== undefined ? appState.studentId : '')).trim();
+      return !v || v === DEFAULT_GUEST_STUDENT_ID;
+    }
+
+    function resetPersonalDataToInitialEmpty() {
+      const keepSubTab = (appState.progressData && appState.progressData.activeSubTab) ? appState.progressData.activeSubTab : 'schooling';
+      appState.studentId = DEFAULT_GUEST_STUDENT_ID;
+      appState.nickname = '初期データ';
+      appState.studentClass = '';
+      appState.enrolledSubjectMasterIds = [];
+      appState.calendarActiveSubjectNames = [];
+      appState.categorySelections = {};
+      lastSelectedSubjectIds = [];
+
+      if (Array.isArray(appState.dateSchedules)) {
+        appState.dateSchedules.forEach(function(d) {
+          (d.periods || []).forEach(function(p) {
+            (p.subjects || []).forEach(function(s) {
+              s.selected = false;
+              delete s.selectedSubjectName;
+            });
+          });
+        });
+      }
+
+      if (typeof initialAppState !== 'undefined' && initialAppState.progressData) {
+        appState.progressData = JSON.parse(JSON.stringify(initialAppState.progressData));
+        appState.progressData.activeSubTab = keepSubTab;
+      }
+    }
+
+    function openStudentIdSetupFromBanner() {
+      if (typeof editStudentId === 'function') { editStudentId(); return; }
+      alert('右上のプロフィールボタンから、自分の生徒番号を登録してください。');
+    }
+
+    function guardStudentIdEditable(actionLabel) {
+      if (isDefaultGuestStudentId()) {
+        alert('生徒番号「00000」は初期データのため、' + (actionLabel || '設定・編集') + 'はできません。\n先に自分の生徒番号を登録してください。');
+        openStudentIdSetupFromBanner();
+        return false;
+      }
+      return true;
+    }
+
+    function renderGuestLockBanner() {
+      const banner = document.getElementById('guestLockBanner');
+      if (banner) {
+        banner.classList.toggle('hidden', !isDefaultGuestStudentId());
+      }
+    }
+
+function ensureSubjectMasterIntegrity() {
       if (!appState.subjectMaster) appState.subjectMaster = [];
       if (!appState.tabs || !Array.isArray(appState.tabs)) {
         appState.tabs = JSON.parse(JSON.stringify(defaultNavTabs));
@@ -1614,6 +1684,9 @@
         appState.progressData.subjects.forEach(function(s) {
           if (Array.isArray(s.manualDates)) s.manualDates = sortManualDatesList(s.manualDates);
         });
+      }
+      if (isDefaultGuestStudentId(appState.studentId)) {
+        resetPersonalDataToInitialEmpty();
       }
     }
 
@@ -1669,6 +1742,7 @@
     }
 
     function openCategorySubjectPickerModal(dateStr, periodName, catId) {
+      if (!guardStudentIdEditable('火曜スクーリングの教科選択')) return;
       ensureSubjectMasterIntegrity();
       const dObj = appState.dateSchedules.find(function(d) { return d.date === dateStr; });
       const pObj = dObj ? dObj.periods.find(function(p) { return p.period === periodName; }) : null;
@@ -1790,6 +1864,7 @@
     }
 
     function selectCategorySubjectChoice(dateStr, periodName, catId, chosenSubjectName) {
+      if (!guardStudentIdEditable('火曜スクーリングの教科選択')) return;
       ensureSubjectMasterIntegrity();
       const selKey = getCategorySelectionKey(dateStr, periodName, catId);
       appState.categorySelections[selKey] = chosenSubjectName;
@@ -1840,6 +1915,7 @@
     }
 
     function clearCategorySubjectSelection() {
+      if (!guardStudentIdEditable('受講予定の解除')) return;
       ensureSubjectMasterIntegrity();
       const dateStr = document.getElementById('catPickerDateStr').value;
       const periodName = document.getElementById('catPickerPeriodName').value;
@@ -1886,6 +1962,7 @@
 
     /* 🔥 受講選択の確認ワンクッションダイアログ付きトグル関数 */
     function toggleSubjectSelectedWithConfirmation(dateStr, periodName, subjectId, subjectName) {
+      if (!guardStudentIdEditable('受講講座の選択・変更')) return;
       const dateObj = appState.dateSchedules.find(function(d) { return d.date === dateStr; });
       if (!dateObj) return;
 
@@ -2042,6 +2119,7 @@
     }
 
     function saveState(pushToCloud) {
+      if (isDefaultGuestStudentId(appState.studentId)) { resetPersonalDataToInitialEmpty(); }
       if (pushToCloud === undefined) pushToCloud = true;
 
       ensureSubjectMasterIntegrity();
@@ -2067,7 +2145,7 @@
           }, { merge: true });
         }
 
-        if (appState.studentId) {
+        if (!isDefaultGuestStudentId(appState.studentId) && (appState.studentId)) {
           const selectedSubjectIds = [];
           appState.dateSchedules.forEach(function(d) {
             d.periods.forEach(function(p) {
@@ -2079,7 +2157,7 @@
             });
           });
 
-          db.collection('schedules_v2').doc(appState.studentId).set({
+          if (!isDefaultGuestStudentId(appState.studentId)) db.collection('schedules_v2').doc(appState.studentId).set({
             nickname: appState.nickname || '',
             studentClass: appState.studentClass || 'C1',
             enrolledSubjectMasterIds: appState.enrolledSubjectMasterIds || [],
@@ -2132,7 +2210,7 @@
         checkAppVersionUpdate();
       });
 
-      if (appState.studentId) {
+      if (appState.studentId && !isDefaultGuestStudentId(appState.studentId)) {
         unsubscribeUserSync = db.collection('schedules_v2').doc(appState.studentId).onSnapshot(function(uDoc) {
           if (uDoc.exists) {
             const uData = uDoc.data();
@@ -2647,6 +2725,7 @@
     }
 
     function sendChatMessage() {
+      if (!guardStudentIdEditable('チャットの送信')) return;
       const input = document.getElementById('chatInput');
       if (input && input.value.trim().length > 0) {
         appState.chatMessages.push({
@@ -3567,6 +3646,7 @@
 
     /* Modal Handler: Student Enrolled Subjects Selector Modal */
     function openEnrolledSubjectsModal() {
+      if (!guardStudentIdEditable('履修教科の設定')) return;
       renderEnrolledSubjectsList();
       const modal = document.getElementById('enrolledSubjectsModal');
       if (modal) modal.classList.remove('hidden');
@@ -4207,7 +4287,12 @@
       appState.nickname = nicknameVal;
 
       if (digits.length > 0) {
-        appState.studentId = 'C' + digits;
+        const __validatedStudentId = String('C' + digits || '').trim();
+      if (!__validatedStudentId || __validatedStudentId === DEFAULT_GUEST_STUDENT_ID) {
+        alert('生徒番号「00000」や空欄は初期データ用のため登録できません。自分の正しい生徒番号を入力してください。');
+        return;
+      }
+      appState.studentId = __validatedStudentId;
         appState.studentClass = document.getElementById('inputStudentClass').value;
         closeStudentIdModal();
         saveState(true);
@@ -4282,6 +4367,7 @@
       renderChat();
       renderReportsList();
       renderProgressTab();
+      renderGuestLockBanner();
       syncTodayWidgetData();
       checkAppVersionUpdate();
       checkLatestReleasePopup(false);
@@ -5258,6 +5344,7 @@
     }
 
     function adjustTokkatsuHours(delta) {
+      if (!guardStudentIdEditable('特別活動時数の変更')) return;
       const info = getTokkatsuBreakdown();
       const nextExtra = Math.round((info.extraHours + delta) * 10) / 10;
       if (info.autoHours + nextExtra < 0) return;
@@ -5267,6 +5354,7 @@
     }
 
     function editTokkatsuHoursPrompt() {
+      if (!guardStudentIdEditable('特別活動時数の直接入力')) return;
       const info = getTokkatsuBreakdown();
       const val = prompt(
         '特別活動出席時数の「合計」を入力してください（例: 20.5）\n' +
@@ -5292,6 +5380,7 @@
     }
 
     function moveProgressSubject(subId, dir) {
+      if (!guardStudentIdEditable('進捗科目の並び替え')) return;
       const list = appState.progressData.subjects;
       const idx = list.findIndex(function(s) { return s.id === subId; });
       if (idx < 0) return;
@@ -5307,6 +5396,7 @@
 
     /* Subject Add / Edit Modal */
     function openProgressSubjectModal(subId) {
+      if (!guardStudentIdEditable('進捗科目の追加・編集')) return;
       const dl = document.getElementById('progSubjectMasterDatalist');
       if (dl) {
         dl.innerHTML = '';
@@ -5350,6 +5440,7 @@
     }
 
     function saveProgressSubjectModal() {
+      if (!guardStudentIdEditable('進捗科目の保存')) return;
       const editId = document.getElementById('progSubEditId').value;
       const name = document.getElementById('progSubNameInput').value.trim();
       if (!name) {
@@ -5389,6 +5480,7 @@
     }
 
     function deleteProgressSubject() {
+      if (!guardStudentIdEditable('進捗科目の削除')) return;
       const editId = document.getElementById('progSubEditId').value;
       if (!editId) return;
       if (confirm('この科目を進捗表から削除しますか？')) {
@@ -5401,6 +5493,7 @@
 
     /* Attendance Detail Modal */
     function openProgressAttendanceModal(subId) {
+      if (!guardStudentIdEditable('出席日の編集')) return;
       const row = appState.progressData.subjects.find(function(s) { return s.id === subId; });
       if (!row) return;
       document.getElementById('progAttSubId').value = subId;
@@ -5449,6 +5542,7 @@
     }
 
     function addManualAttendanceDate() {
+      if (!guardStudentIdEditable('出席日の追加')) return;
       const subId = document.getElementById('progAttSubId').value;
       const dateVal = document.getElementById('progAttAddDateInput').value;
       if (!dateVal) return;
@@ -5463,6 +5557,7 @@
     }
 
     function removeManualAttendanceDate(subId, manualIdx) {
+      if (!guardStudentIdEditable('出席日の削除')) return;
       const row = appState.progressData.subjects.find(function(s) { return s.id === subId; });
       if (!row || !Array.isArray(row.manualDates)) return;
       row.manualDates.splice(manualIdx, 1);
@@ -5473,6 +5568,7 @@
 
     /* Quick & Direct Input Handlers for Schooling & Reports */
     function quickAddTodayAttendance(subId) {
+      if (!guardStudentIdEditable('出席日の追加')) return;
       const row = appState.progressData.subjects.find(function(s) { return s.id === subId; });
       if (!row) return;
       if (!Array.isArray(row.manualDates)) row.manualDates = [];
@@ -5483,6 +5579,7 @@
     }
 
     function quickRemoveManualAttendance(subId) {
+      if (!guardStudentIdEditable('出席日の削除')) return;
       const row = appState.progressData.subjects.find(function(s) { return s.id === subId; });
       if (!row || !Array.isArray(row.manualDates) || row.manualDates.length === 0) {
         alert('削除できる手動登録の出席日がありません。（緑ドットの自動同期分は時間割側で変更できます）');
@@ -5494,6 +5591,7 @@
     }
 
     function editManualAttendancePrompt(subId) {
+      if (!guardStudentIdEditable('出席日の直接入力')) return;
       const row = appState.progressData.subjects.find(function(s) { return s.id === subId; });
       if (!row) return;
       const currentText = (row.manualDates || []).join(', ');
@@ -5513,6 +5611,7 @@
     }
 
     function quickUpdateReportSlot(subId, targetStatus) {
+      if (!guardStudentIdEditable('レポート状態の更新')) return;
       const row = appState.progressData.subjects.find(function(s) { return s.id === subId; });
       if (!row) return;
       if (!row.reportSlots) row.reportSlots = {};
@@ -5550,6 +5649,7 @@
     }
 
     function openProgressReportBulkModal(subId) {
+      if (!guardStudentIdEditable('レポートの一括編集')) return;
       const row = appState.progressData.subjects.find(function(s) { return s.id === subId; });
       if (!row) return;
       document.getElementById('progRepBulkSubId').value = subId;
@@ -5612,6 +5712,7 @@
     }
 
     function saveProgressReportBulkModal() {
+      if (!guardStudentIdEditable('レポートの一括保存')) return;
       const subId = document.getElementById('progRepBulkSubId').value;
       const row = appState.progressData.subjects.find(function(s) { return s.id === subId; });
       if (!row) return;
@@ -5658,6 +5759,7 @@
     }
 
     function openProgressReportModal(subId, slotIdx) {
+      if (!guardStudentIdEditable('レポート状態の編集')) return;
       const row = appState.progressData.subjects.find(function(s) { return s.id === subId; });
       if (!row) return;
       document.getElementById('progRepSubId').value = subId;
@@ -5702,6 +5804,7 @@
     }
 
     function saveProgressReportModal() {
+      if (!guardStudentIdEditable('レポート状態の保存')) return;
       const subId = document.getElementById('progRepSubId').value;
       const slotIdx = document.getElementById('progRepSlotIdx').value;
       const row = appState.progressData.subjects.find(function(s) { return s.id === subId; });
@@ -5740,6 +5843,7 @@
     }
 
     function importProgressJson() {
+      if (!guardStudentIdEditable('進捗データの読み込み')) return;
       const raw = document.getElementById('progressJsonTextarea').value.trim();
       try {
         const parsed = JSON.parse(raw);
