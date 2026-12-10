@@ -1375,6 +1375,76 @@
     </div>
   </div>
 
+  <!-- Modal 26: Cloud Sync Upload / Download Modal -->
+  <div id="cloudSyncModal" style="z-index: 65;" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm hidden flex items-center justify-center p-4">
+    <div class="bg-white dark:bg-slate-900 rounded-2xl p-5 max-w-md w-full shadow-2xl space-y-4 border border-slate-200 dark:border-slate-700">
+      <div class="flex items-start justify-between gap-2">
+        <div class="flex items-center space-x-2">
+          <div class="w-9 h-9 rounded-full bg-indigo-100 dark:bg-indigo-950 text-indigo-600 dark:text-indigo-300 flex items-center justify-center shrink-0">
+            <i data-lucide="cloud" class="w-5 h-5"></i>
+          </div>
+          <div>
+            <h3 class="font-bold text-slate-800 dark:text-slate-100 text-base">クラウド同期（送受信）</h3>
+            <p id="cloudSyncStudentLabel" class="text-[11px] text-slate-500 dark:text-slate-400 font-bold">対象: -</p>
+          </div>
+        </div>
+        <button type="button" onclick="closeCloudSyncModal()" class="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 p-1 rounded-lg" aria-label="閉じる">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <!-- 端末 vs クラウド 状態比較 -->
+      <div class="grid grid-cols-2 gap-2 text-[11px]">
+        <div class="bg-slate-50 dark:bg-slate-800/80 rounded-xl p-2.5 border border-slate-200 dark:border-slate-700 space-y-1">
+          <div class="font-bold text-slate-700 dark:text-slate-200 flex items-center">
+            <i data-lucide="smartphone" class="w-3.5 h-3.5 mr-1 text-indigo-500"></i> この端末
+          </div>
+          <div id="cloudSyncLocalStats" class="text-slate-600 dark:text-slate-300 leading-relaxed">読み込み中...</div>
+        </div>
+        <div class="bg-slate-50 dark:bg-slate-800/80 rounded-xl p-2.5 border border-slate-200 dark:border-slate-700 space-y-1">
+          <div class="font-bold text-slate-700 dark:text-slate-200 flex items-center">
+            <i data-lucide="database" class="w-3.5 h-3.5 mr-1 text-emerald-500"></i> クラウド側
+          </div>
+          <div id="cloudSyncRemoteStats" class="text-slate-600 dark:text-slate-300 leading-relaxed">確認中...</div>
+        </div>
+      </div>
+
+      <div id="cloudSyncStatusMsg" class="hidden text-xs font-bold px-3 py-2 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200"></div>
+
+      <!-- ダウンロード / アップロード 分離ボタン -->
+      <div class="space-y-2.5">
+        <button type="button" id="btnCloudDownload" onclick="downloadDataFromCloud()" class="w-full text-left p-3.5 rounded-xl bg-sky-600 hover:bg-sky-700 text-white shadow active:scale-[0.99] transition flex items-center justify-between gap-2">
+          <div>
+            <div class="font-bold text-sm flex items-center">
+              <i data-lucide="cloud-download" class="w-4 h-4 mr-1.5"></i> データをダウンロード
+            </div>
+            <div class="text-[11px] text-sky-100 mt-0.5">クラウド → この端末へ読み込み（クラウドは変更しません）</div>
+          </div>
+          <i data-lucide="chevron-right" class="w-4 h-4 shrink-0 opacity-80"></i>
+        </button>
+
+        <button type="button" id="btnCloudUpload" onclick="uploadDataToCloud()" class="w-full text-left p-3.5 rounded-xl bg-amber-600 hover:bg-amber-700 text-white shadow active:scale-[0.99] transition flex items-center justify-between gap-2">
+          <div>
+            <div class="font-bold text-sm flex items-center">
+              <i data-lucide="cloud-upload" class="w-4 h-4 mr-1.5"></i> データをアップロード
+            </div>
+            <div class="text-[11px] text-amber-100 mt-0.5">この端末 → クラウドへ上書き保存</div>
+          </div>
+          <i data-lucide="chevron-right" class="w-4 h-4 shrink-0 opacity-80"></i>
+        </button>
+      </div>
+
+      <div class="flex items-center justify-between pt-1 border-t border-slate-200 dark:border-slate-800">
+        <button type="button" onclick="reconnectRealtimeSyncOnly()" class="text-xs font-bold text-indigo-600 dark:text-indigo-400 hover:underline flex items-center">
+          <i data-lucide="refresh-cw" class="w-3.5 h-3.5 mr-1"></i> リアルタイム同期を再接続
+        </button>
+        <button type="button" onclick="closeCloudSyncModal()" class="px-3.5 py-1.5 rounded-lg text-xs font-bold bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700">
+          閉じる
+        </button>
+      </div>
+    </div>
+  </div>
+
   <!-- JavaScript Logics -->
   <script>
     const CURRENT_APP_VERSION = "1.1.2";
@@ -2242,13 +2312,331 @@ function ensureSubjectMasterIntegrity() {
       }
     }
 
-    function manualSyncWithCloud() {
-      if (!db) {
-        alert('Firebaseが初期化されていません。接続環境を確認してください。');
+    let lastInspectedRemoteCloudSummary = null;
+
+    function countLocalSelectedSubjects() {
+      let cnt = 0;
+      (appState.dateSchedules || []).forEach(function(d) {
+        (d.periods || []).forEach(function(p) {
+          (p.subjects || []).forEach(function(s) {
+            if (s.selected) cnt++;
+          });
+        });
+      });
+      const catSel = appState.categorySelections || {};
+      let catCnt = 0;
+      Object.keys(catSel).forEach(function(k) {
+        if (catSel[k] !== null && catSel[k] !== false) catCnt++;
+      });
+      return Math.max(cnt, catCnt);
+    }
+
+    function countProgressRecords(progData) {
+      if (!progData || !Array.isArray(progData.subjects)) return 0;
+      let total = 0;
+      progData.subjects.forEach(function(s) {
+        if (Array.isArray(s.manualDates)) total += s.manualDates.length;
+        if (s.reportSlots && typeof s.reportSlots === 'object') {
+          total += Object.keys(s.reportSlots).length;
+        }
+      });
+      return total;
+    }
+
+    function formatFirestoreTimestamp(ts) {
+      try {
+        if (!ts) return '日時不明';
+        const d = (typeof ts.toDate === 'function') ? ts.toDate() : new Date(ts);
+        if (isNaN(d.getTime())) return '日時不明';
+        const m = d.getMonth() + 1;
+        const day = d.getDate();
+        const hh = String(d.getHours()).padStart(2, '0');
+        const mm = String(d.getMinutes()).padStart(2, '0');
+        return m + '/' + day + ' ' + hh + ':' + mm;
+      } catch (e) {
+        return '日時不明';
+      }
+    }
+
+    function setCloudSyncStatus(msg, tone) {
+      const el = document.getElementById('cloudSyncStatusMsg');
+      if (!el) return;
+      if (!msg) {
+        el.classList.add('hidden');
+        el.textContent = '';
         return;
       }
+      el.classList.remove('hidden');
+      el.className = 'text-xs font-bold px-3 py-2 rounded-lg ' + (
+        tone === 'error'
+          ? 'bg-red-50 dark:bg-red-950/70 text-red-700 dark:text-red-300 border border-red-200 dark:border-red-800'
+          : (tone === 'success'
+            ? 'bg-emerald-50 dark:bg-emerald-950/70 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800'
+            : 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200')
+      );
+      el.textContent = msg;
+    }
+
+    function closeCloudSyncModal() {
+      const modal = document.getElementById('cloudSyncModal');
+      if (modal) modal.classList.add('hidden');
+    }
+
+    async function refreshCloudSyncPreview() {
+      const localEl = document.getElementById('cloudSyncLocalStats');
+      const remoteEl = document.getElementById('cloudSyncRemoteStats');
+      const labelEl = document.getElementById('cloudSyncStudentLabel');
+      const isGuest = (typeof isDefaultGuestStudentId === 'function') && isDefaultGuestStudentId();
+
+      const localEnrolled = Array.isArray(appState.enrolledSubjectMasterIds) ? appState.enrolledSubjectMasterIds.length : 0;
+      const localSelected = countLocalSelectedSubjects();
+      const localProg = countProgressRecords(appState.progressData);
+
+      if (labelEl) {
+        labelEl.textContent = isGuest
+          ? '対象: 初期データ（00000・送受信不可）'
+          : ('対象: ' + appState.studentId + (appState.nickname ? (' / ' + appState.nickname) : '') + (appState.studentClass ? (' (' + appState.studentClass + ')') : ''));
+      }
+
+      if (localEl) {
+        localEl.innerHTML =
+          '履修教科: <b>' + localEnrolled + '</b>件<br>' +
+          '選択コマ: <b>' + localSelected + '</b>件<br>' +
+          '進捗記録: <b>' + localProg + '</b>件';
+      }
+
+      lastInspectedRemoteCloudSummary = null;
+
+      if (isGuest) {
+        if (remoteEl) remoteEl.textContent = '生徒番号を登録すると利用できます';
+        return;
+      }
+
+      if (!db) {
+        if (remoteEl) remoteEl.textContent = 'Firebase未接続';
+        return;
+      }
+
+      if (remoteEl) remoteEl.textContent = '確認中...';
+      try {
+        const snap = await db.collection('schedules_v2').doc(appState.studentId).get();
+        if (!snap.exists) {
+          lastInspectedRemoteCloudSummary = { exists: false, enrolled: 0, selected: 0, prog: 0 };
+          if (remoteEl) remoteEl.textContent = 'クラウドに保存データなし';
+          return;
+        }
+        const u = snap.data() || {};
+        const rEnrolled = Array.isArray(u.enrolledSubjectMasterIds) ? u.enrolledSubjectMasterIds.length : 0;
+        const rSelIds = Array.isArray(u.selectedSubjectIds) ? u.selectedSubjectIds.length : 0;
+        const rCatSel = (u.categorySelections && typeof u.categorySelections === 'object')
+          ? Object.keys(u.categorySelections).filter(function(k) { return u.categorySelections[k] !== null && u.categorySelections[k] !== false; }).length
+          : 0;
+        const rSelected = Math.max(rSelIds, rCatSel);
+        const rProg = countProgressRecords(u.progressData);
+        const rTime = formatFirestoreTimestamp(u.updatedAt);
+
+        lastInspectedRemoteCloudSummary = {
+          exists: true,
+          enrolled: rEnrolled,
+          selected: rSelected,
+          prog: rProg,
+          updatedText: rTime
+        };
+
+        if (remoteEl) {
+          remoteEl.innerHTML =
+            '履修教科: <b>' + rEnrolled + '</b>件<br>' +
+            '選択コマ: <b>' + rSelected + '</b>件<br>' +
+            '進捗記録: <b>' + rProg + '</b>件<br>' +
+            '<span class="text-[10px] text-slate-400">更新: ' + rTime + '</span>';
+        }
+      } catch (e) {
+        console.error('クラウド状態の確認エラー:', e);
+        if (remoteEl) remoteEl.textContent = '取得エラー（通信・ルール確認）';
+      }
+    }
+
+    function manualSyncWithCloud() {
+      const modal = document.getElementById('cloudSyncModal');
+      if (!modal) return;
+      setCloudSyncStatus('', '');
+      modal.classList.remove('hidden');
+      if (typeof lucide !== 'undefined') lucide.createIcons();
+      refreshCloudSyncPreview();
+    }
+
+    async function downloadDataFromCloud() {
+      if (typeof guardStudentIdEditable === 'function' && !guardStudentIdEditable('クラウドからのダウンロード')) {
+        closeCloudSyncModal();
+        return;
+      }
+      if (!db) {
+        setCloudSyncStatus('Firebaseに接続できません。通信状態を確認してください。', 'error');
+        return;
+      }
+
+      const ok = confirm(
+        '【ダウンロード確認】\n' +
+        'クラウド（' + appState.studentId + '）のデータを読み込み、この端末のデータを上書きします。\n' +
+        '※クラウド側のデータは変更されません。\n\n実行しますか？'
+      );
+      if (!ok) return;
+
+      setCloudSyncStatus('クラウドからデータをダウンロード中...', 'info');
+      try {
+        // 1. 共通データ（時間割・科目マスタ等）を取得
+        const gDoc = await db.collection('schedules_v2').doc(GLOBAL_DOC_ID).get();
+        if (gDoc.exists) {
+          const gData = gDoc.data() || {};
+          if (gData.classList) appState.classList = gData.classList;
+          if (gData.categories) appState.categories = gData.categories;
+          if (gData.dateSchedules) appState.dateSchedules = gData.dateSchedules;
+          if (gData.subjectMaster) appState.subjectMaster = gData.subjectMaster;
+          if (gData.timeTemplates) appState.timeTemplates = gData.timeTemplates;
+          if (gData.latestVersion) appState.latestVersion = gData.latestVersion;
+          if (gData.apkDownloadUrl) appState.apkDownloadUrl = gData.apkDownloadUrl;
+          if (gData.deadlines) appState.deadlines = gData.deadlines;
+          if (gData.notices) appState.notices = gData.notices;
+          if (gData.reports) appState.reports = gData.reports;
+        }
+
+        // 2. 個人データを取得（書き込みは一切しない）
+        const uDoc = await db.collection('schedules_v2').doc(appState.studentId).get();
+        if (!uDoc.exists) {
+          setCloudSyncStatus('クラウドに ' + appState.studentId + ' の保存データが見つかりませんでした。', 'error');
+          return;
+        }
+
+        const uData = uDoc.data() || {};
+        if (uData.nickname !== undefined) appState.nickname = uData.nickname;
+        if (uData.studentClass) appState.studentClass = uData.studentClass;
+        appState.enrolledSubjectMasterIds = Array.isArray(uData.enrolledSubjectMasterIds) ? uData.enrolledSubjectMasterIds : [];
+        appState.calendarActiveSubjectNames = Array.isArray(uData.calendarActiveSubjectNames) ? uData.calendarActiveSubjectNames : [];
+        appState.categorySelections = (uData.categorySelections && typeof uData.categorySelections === 'object') ? uData.categorySelections : {};
+
+        if (uData.progressData && Array.isArray(uData.progressData.subjects)) {
+          const currentSubTab = appState.progressData ? appState.progressData.activeSubTab : 'schooling';
+          appState.progressData = uData.progressData;
+          if (!appState.progressData.activeSubTab) appState.progressData.activeSubTab = currentSubTab || 'schooling';
+        }
+        if (Array.isArray(uData.selectedSubjectIds)) {
+          lastSelectedSubjectIds = uData.selectedSubjectIds;
+          applySelectedSubjectIdsToSchedules(lastSelectedSubjectIds);
+        } else {
+          lastSelectedSubjectIds = [];
+          applySelectedSubjectIdsToSchedules([]);
+        }
+        if (Array.isArray(uData.chatMessages)) {
+          appState.chatMessages = uData.chatMessages;
+        }
+
+        // ローカル保存のみ（pushToCloud = false）
+        saveState(false);
+        initFirebaseSync();
+        await refreshCloudSyncPreview();
+        setCloudSyncStatus('✅ クラウドからデータをダウンロードして反映しました。', 'success');
+      } catch (e) {
+        console.error('ダウンロードエラー:', e);
+        setCloudSyncStatus('ダウンロードに失敗しました: ' + (e && e.message ? e.message : e), 'error');
+      }
+    }
+
+    async function uploadDataToCloud() {
+      if (typeof guardStudentIdEditable === 'function' && !guardStudentIdEditable('クラウドへのアップロード')) {
+        closeCloudSyncModal();
+        return;
+      }
+      if (!db) {
+        setCloudSyncStatus('Firebaseに接続できません。通信状態を確認してください。', 'error');
+        return;
+      }
+
+      const localEnrolled = Array.isArray(appState.enrolledSubjectMasterIds) ? appState.enrolledSubjectMasterIds.length : 0;
+      const localSelected = countLocalSelectedSubjects();
+      const localProg = countProgressRecords(appState.progressData);
+
+      // 事故防止：この端末が空に近く、クラウド側にデータがある場合は強い二重警告
+      if (
+        lastInspectedRemoteCloudSummary &&
+        lastInspectedRemoteCloudSummary.exists &&
+        (localEnrolled === 0 && localSelected === 0 && localProg === 0) &&
+        (lastInspectedRemoteCloudSummary.enrolled > 0 || lastInspectedRemoteCloudSummary.selected > 0 || lastInspectedRemoteCloudSummary.prog > 0)
+      ) {
+        const warnEmpty = confirm(
+          '⚠️ 警告：この端末のデータは空です！\n' +
+          'クラウド側にはデータ（履修' + lastInspectedRemoteCloudSummary.enrolled + '件 / 選択' + lastInspectedRemoteCloudSummary.selected + '件 / 進捗' + lastInspectedRemoteCloudSummary.prog + '件）が残っています。\n\n' +
+          'このままアップロードするとクラウドのデータが空で上書きされます。\n' +
+          'データを復元したい場合は「キャンセル」を押して「ダウンロード」を使ってください。\n\n本当に空データで上書きしますか？'
+        );
+        if (!warnEmpty) return;
+      }
+
+      const ok = confirm(
+        '【アップロード確認】\n' +
+        'この端末のデータをクラウド（' + appState.studentId + '）へ上書き保存します。\n' +
+        '（履修 ' + localEnrolled + '件 / 選択 ' + localSelected + '件 / 進捗 ' + localProg + '件）\n\n実行しますか？'
+      );
+      if (!ok) return;
+
+      setCloudSyncStatus('クラウドへデータをアップロード中...', 'info');
+      try {
+        ensureSubjectMasterIntegrity();
+        localStorage.setItem('jikanwari_pro_date_state', JSON.stringify(appState));
+
+        if (appState.isAdmin) {
+          await db.collection('schedules_v2').doc(GLOBAL_DOC_ID).set({
+            tabs: appState.tabs,
+            classList: appState.classList,
+            categories: appState.categories,
+            dateSchedules: appState.dateSchedules,
+            subjectMaster: appState.subjectMaster,
+            timeTemplates: appState.timeTemplates,
+            latestVersion: appState.latestVersion,
+            apkDownloadUrl: appState.apkDownloadUrl,
+            githubRepo: appState.githubRepo,
+            deadlines: appState.deadlines,
+            notices: appState.notices,
+            reports: appState.reports,
+            updatedAt: firebase.firestore.FieldValue.serverTimestamp()
+          }, { merge: true });
+        }
+
+        const selectedSubjectIds = [];
+        (appState.dateSchedules || []).forEach(function(d) {
+          (d.periods || []).forEach(function(p) {
+            if (p.subjects) {
+              p.subjects.forEach(function(s) {
+                if (s.selected) selectedSubjectIds.push(s.id);
+              });
+            }
+          });
+        });
+
+        await db.collection('schedules_v2').doc(appState.studentId).set({
+          nickname: appState.nickname || '',
+          studentClass: appState.studentClass || 'C1',
+          enrolledSubjectMasterIds: appState.enrolledSubjectMasterIds || [],
+          calendarActiveSubjectNames: appState.calendarActiveSubjectNames || [],
+          selectedSubjectIds: selectedSubjectIds,
+          progressData: appState.progressData,
+          categorySelections: appState.categorySelections || {},
+          chatMessages: appState.chatMessages || [],
+          updatedAt: firebase.firestore.FieldValue.serverTimestamp()
+        }, { merge: true });
+
+        renderAll();
+        await refreshCloudSyncPreview();
+        setCloudSyncStatus('✅ クラウドへデータをアップロードしました。', 'success');
+      } catch (e) {
+        console.error('アップロードエラー:', e);
+        setCloudSyncStatus('アップロードに失敗しました: ' + (e && e.message ? e.message : e), 'error');
+      }
+    }
+
+    function reconnectRealtimeSyncOnly() {
       initFirebaseSync();
-      alert('最新データをダウンロード同期しました！（生徒番号: ' + appState.studentId + '）');
+      refreshCloudSyncPreview();
+      setCloudSyncStatus('🔄 リアルタイム同期を再接続しました（書き込みは行っていません）。', 'info');
     }
 
     let logoTapCount = 0;
