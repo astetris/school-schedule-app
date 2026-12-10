@@ -354,7 +354,10 @@
                 <div class="flex items-center space-x-1.5">
                   <button onclick="adjustTokkatsuHours(-0.5)" class="px-2 py-1 rounded bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-xs font-bold border dark:border-slate-700 active:scale-95 transition">-0.5</button>
                   <button onclick="adjustTokkatsuHours(0.5)" class="px-2 py-1 rounded bg-sky-600 hover:bg-sky-700 text-white text-xs font-bold shadow active:scale-95 transition">+0.5</button>
-                  \1\n              <div id="tokkatsuBreakdownDisplay" class="text-[11px] font-bold text-slate-500 dark:text-slate-400"></div>
+                  <button onclick="editTokkatsuHoursPrompt()" class="px-2.5 py-1 rounded bg-indigo-50 dark:bg-slate-800 hover:bg-indigo-100 text-indigo-700 dark:text-indigo-300 text-xs font-bold border border-indigo-200 dark:border-slate-700 transition">直接入力</button>
+                </div>
+              </div>
+              <div id="tokkatsuBreakdownDisplay" class="text-[11px] font-bold text-slate-500 dark:text-slate-400"></div>
 
               <div class="overflow-x-auto">
                 <div class="min-w-[320px]">
@@ -1568,6 +1571,14 @@
       if (!appState.progressData.activeSubTab) appState.progressData.activeSubTab = 'schooling';
       if (typeof appState.progressData.tokkatsuHours !== 'number') appState.progressData.tokkatsuHours = 0;
       if (!appState.categorySelections || typeof appState.categorySelections !== 'object') appState.categorySelections = {};
+      if (Array.isArray(appState.dateSchedules)) {
+        appState.dateSchedules.sort(function(a, b) { return String(a.date || '').localeCompare(String(b.date || '')); });
+      }
+      if (appState.progressData && Array.isArray(appState.progressData.subjects) && typeof sortManualDatesList === 'function') {
+        appState.progressData.subjects.forEach(function(s) {
+          if (Array.isArray(s.manualDates)) s.manualDates = sortManualDatesList(s.manualDates);
+        });
+      }
     }
 
     ensureSubjectMasterIntegrity();
@@ -4893,13 +4904,51 @@
       return resultMap;
     }
 
+    function getAcademicDateSortKey(dateStr) {
+      const s = String(dateStr || '').trim();
+      let m = 0, d = 0;
+      const iso = s.match(/(\d{4})-(\d{1,2})-(\d{1,2})/);
+      if (iso) {
+        m = parseInt(iso[2], 10);
+        d = parseInt(iso[3], 10);
+      } else {
+        const md = s.match(/(\d{1,2})\s*[\/\-月]\s*(\d{1,2})/);
+        if (md) {
+          m = parseInt(md[1], 10);
+          d = parseInt(md[2], 10);
+        } else {
+          return 99999;
+        }
+      }
+      const academicMonth = m >= 4 ? m : (m + 12);
+      return academicMonth * 100 + d;
+    }
+
+    function sortManualDatesList(dates) {
+      if (!Array.isArray(dates)) return [];
+      return dates
+        .map(function(d, idx) { return { val: d, key: getAcademicDateSortKey(d), idx: idx }; })
+        .sort(function(a, b) {
+          if (a.key !== b.key) return a.key - b.key;
+          return a.idx - b.idx;
+        })
+        .map(function(item) { return item.val; });
+    }
+
     function getCombinedAttendanceEntries(row) {
       const manual = (row.manualDates || []).map(function(d, idx) {
-        return { label: formatDateToMD(d), raw: d, source: 'manual', manualIdx: idx };
+        return { label: formatDateToMD(d), raw: d, source: 'manual', manualIdx: idx, _order: idx };
       });
       const allocMap = computeProgressAutoAllocationMap();
-      const auto = allocMap[row.id] || [];
-      return manual.concat(auto);
+      const auto = (allocMap[row.id] || []).map(function(item, idx) {
+        return Object.assign({}, item, { _order: manual.length + idx });
+      });
+      return manual.concat(auto).sort(function(a, b) {
+        const ka = getAcademicDateSortKey(a.fullDate || a.label);
+        const kb = getAcademicDateSortKey(b.fullDate || b.label);
+        if (ka !== kb) return ka - kb;
+        return a._order - b._order;
+      });
     }
 
     function touchProgressTimestamp() {
@@ -5398,6 +5447,7 @@
       if (!row) return;
       if (!Array.isArray(row.manualDates)) row.manualDates = [];
       row.manualDates.push(formatDateToMD(dateVal));
+      row.manualDates = sortManualDatesList(row.manualDates);
       touchProgressTimestamp();
       saveState(true);
       renderProgressAttendanceModalList(row);
@@ -5418,6 +5468,7 @@
       if (!row) return;
       if (!Array.isArray(row.manualDates)) row.manualDates = [];
       row.manualDates.push(formatDateToMD(getTodayStr()));
+      row.manualDates = sortManualDatesList(row.manualDates);
       touchProgressTimestamp();
       saveState(true);
     }
@@ -5447,6 +5498,7 @@
         .map(function(s) { return s.trim(); })
         .filter(Boolean)
         .map(function(s) { return formatDateToMD(s); });
+      row.manualDates = sortManualDatesList(row.manualDates);
       touchProgressTimestamp();
       saveState(true);
     }
