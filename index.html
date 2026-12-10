@@ -5566,6 +5566,51 @@ function ensureSubjectMasterIntegrity() {
       saveState(false);
     }
 
+    function isProgressRowVisibleForStudent(row) {
+      if (!row) return false;
+      if (typeof isDefaultGuestStudentId === 'function' && isDefaultGuestStudentId()) {
+        return false;
+      }
+
+      // LHR・SHR・出校は特活計算のため常に表示
+      const normAll = normalizeProgText((row.name || '') + ' ' + (row.matchSubject || ''));
+      if (
+        normAll.indexOf('lhr') !== -1 ||
+        normAll.indexOf('shr') !== -1 ||
+        normAll.indexOf('comtime') !== -1 ||
+        normAll.indexOf('出校') !== -1
+      ) {
+        return true;
+      }
+
+      const enrolledIds = Array.isArray(appState.enrolledSubjectMasterIds) ? appState.enrolledSubjectMasterIds : [];
+      if (enrolledIds.length === 0) return false;
+
+      const enrolledNames = (appState.subjectMaster || [])
+        .filter(function(m) { return enrolledIds.includes(m.id); })
+        .map(function(m) { return m.name || ''; })
+        .filter(Boolean);
+
+      if (enrolledNames.length === 0) return false;
+
+      const rowKeys = (typeof getProgressRowMatchKeys === 'function')
+        ? getProgressRowMatchKeys(row)
+        : [stripTermAndCode(row.matchSubject || row.name || '')].filter(Boolean);
+
+      const cleanRowName = stripTermAndCode(row.name || '');
+      if (cleanRowName && rowKeys.indexOf(cleanRowName) === -1) {
+        rowKeys.push(cleanRowName);
+      }
+
+      return enrolledNames.some(function(eName) {
+        const cleanEnrolled = stripTermAndCode(eName);
+        const normEnrolled = normalizeProgText(eName);
+        return rowKeys.some(function(k) {
+          return k === cleanEnrolled || k === normEnrolled;
+        });
+      });
+    }
+
     function renderProgressTab() {
       ensureSubjectMasterIntegrity();
       const pData = appState.progressData;
@@ -5617,7 +5662,7 @@ function ensureSubjectMasterIntegrity() {
         if (pData.subjects.length === 0) {
           container.innerHTML = '<div class="p-8 text-center text-xs font-bold text-slate-400 bg-slate-50 dark:bg-slate-800/50 rounded-xl border dark:border-slate-700">科目が登録されていません。「＋ 科目追加」から追加してください。</div>';
         } else {
-          pData.subjects.forEach(function(row, idx) {
+          pData.subjects.forEach(function(row, idx) { if (!isProgressRowVisibleForStudent(row)) return;
             if (isSchooling) {
               container.appendChild(buildSchoolingRowElement(row, idx, pData.subjects.length));
             } else {
