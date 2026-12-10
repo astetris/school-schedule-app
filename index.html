@@ -1635,8 +1635,15 @@
       document.getElementById('catPickerCatId').value = catId;
 
       const selKey = getCategorySelectionKey(dateStr, periodName, catId);
-      const hasSelection = Object.prototype.hasOwnProperty.call(appState.categorySelections, selKey);
-      const currentChosen = hasSelection ? (appState.categorySelections[selKey] || '') : '';
+      const hasMapSelection = Object.prototype.hasOwnProperty.call(appState.categorySelections, selKey);
+      const itemUniqueId = 'cat_' + catId + '_' + periodName;
+      const existingSub = (pObj && pObj.subjects) ? pObj.subjects.find(function(s) {
+        return s.id === itemUniqueId || s.name === catName || s.categoryId === catId;
+      }) : null;
+      const hasSelection = hasMapSelection || !!(existingSub && existingSub.selected);
+      const currentChosen = hasMapSelection
+        ? (appState.categorySelections[selKey] || '')
+        : ((existingSub && existingSub.selectedSubjectName) ? existingSub.selectedSubjectName : '');
 
       const titleEl = document.getElementById('catPickerModalTitle');
       if (titleEl) {
@@ -1715,10 +1722,7 @@
       }
 
       if (groupMasters.length === 0) {
-        const emptyMsg = document.createElement('div');
-        emptyMsg.className = 'p-3 text-center text-xs font-bold text-slate-400 bg-slate-50 dark:bg-slate-800 rounded-lg';
-        emptyMsg.textContent = 'このグループに登録された科目がありません。下の入力欄から直接入力できます。';
-        listEl.appendChild(emptyMsg);
+        appendOptionButton(catName, '教科を指定せずこのまま出席予定にする', hasSelection && (!currentChosen || currentChosen === catName), false);
       }
 
       document.getElementById('categorySubjectPickerModal').classList.remove('hidden');
@@ -1795,7 +1799,7 @@
       if (pObj && pObj.subjects) {
         const itemUniqueId = 'cat_' + catId + '_' + periodName;
         pObj.subjects.forEach(function(s) {
-          if (s.id === itemUniqueId || (catObj && s.name === catObj.name)) {
+          if (s.id === itemUniqueId || (catObj && s.name === catObj.name) || s.categoryId === catId) {
             s.selected = false;
             delete s.selectedSubjectName;
           }
