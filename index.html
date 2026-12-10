@@ -1296,6 +1296,36 @@
     </div>
   </div>
 
+  <!-- Modal 24: Tuesday / Category Group Subject Picker Modal -->
+  <div id="categorySubjectPickerModal" style="z-index: 60;" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm hidden flex items-center justify-center p-4">
+    <div class="bg-white dark:bg-slate-900 rounded-xl p-5 max-w-md w-full shadow-2xl space-y-4 border dark:border-slate-800 max-h-[85vh] flex flex-col">
+      <h3 class="font-bold text-slate-800 dark:text-slate-100 text-base flex items-center justify-between shrink-0">
+        <span id="catPickerModalTitle" class="flex items-center"><i data-lucide="book-open-check" class="w-5 h-5 mr-2 text-purple-600"></i> 受講する教科を選択</span>
+        <button type="button" onclick="closeCategorySubjectPickerModal()" class="text-slate-400 hover:text-slate-600"><i data-lucide="x" class="w-5 h-5"></i></button>
+      </h3>
+      <input type="hidden" id="catPickerDateStr">
+      <input type="hidden" id="catPickerPeriodName">
+      <input type="hidden" id="catPickerCatId">
+
+      <div id="catPickerMetaInfo" class="text-xs bg-purple-50 dark:bg-slate-800 text-purple-900 dark:text-purple-200 p-2.5 rounded-lg border border-purple-200 dark:border-slate-700 font-bold shrink-0"></div>
+
+      <div id="catPickerOptionsList" class="space-y-2 overflow-y-auto pr-1 flex-1"></div>
+
+      <div class="border-t dark:border-slate-800 pt-3 space-y-2 shrink-0">
+        <label class="block text-[11px] font-bold text-slate-600 dark:text-slate-400">リストにない教科名を直接入力して選択:</label>
+        <div class="flex space-x-2">
+          <input type="text" id="catPickerCustomInput" placeholder="例: 歴史総合 / 数学I" class="flex-1 border dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100 rounded-lg p-2 text-xs font-bold">
+          <button type="button" onclick="confirmCustomCategorySubjectSelection()" class="bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs px-3.5 py-2 rounded-lg shadow shrink-0">決定</button>
+        </div>
+      </div>
+
+      <div class="flex justify-between items-center pt-2 border-t dark:border-slate-800 shrink-0">
+        <button type="button" id="catPickerClearBtn" onclick="clearCategorySubjectSelection()" class="hidden px-3 py-1.5 rounded-lg text-xs font-bold bg-rose-100 dark:bg-rose-950 text-rose-700 dark:text-rose-300 hover:bg-rose-200">出席予定から外す</button>
+        <button type="button" onclick="closeCategorySubjectPickerModal()" class="ml-auto px-4 py-1.5 rounded-lg text-xs font-semibold bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">閉じる</button>
+      </div>
+    </div>
+  </div>
+
   <!-- JavaScript Logics -->
   <script>
     const CURRENT_APP_VERSION = "1.1.2";
@@ -1484,6 +1514,7 @@
       ],
       chatMessages: [],
       reports: [],
+      categorySelections: {},
       progressData: {
         activeSubTab: 'schooling',
         tokkatsuHours: 0,
@@ -1538,6 +1569,7 @@
       }
       if (!appState.progressData.activeSubTab) appState.progressData.activeSubTab = 'schooling';
       if (typeof appState.progressData.tokkatsuHours !== 'number') appState.progressData.tokkatsuHours = 0;
+      if (!appState.categorySelections || typeof appState.categorySelections !== 'object') appState.categorySelections = {};
     }
 
     ensureSubjectMasterIntegrity();
@@ -1586,6 +1618,198 @@
       if (modal) modal.classList.add('hidden');
     }
 
+    /* 🔥 火曜スクーリング（教科グループ）選択キー＆モーダル制御 */
+    function getCategorySelectionKey(dateStr, periodName, catId) {
+      return String(dateStr || '') + '__' + String(periodName || '') + '__' + String(catId || '');
+    }
+
+    function openCategorySubjectPickerModal(dateStr, periodName, catId) {
+      ensureSubjectMasterIntegrity();
+      const dObj = appState.dateSchedules.find(function(d) { return d.date === dateStr; });
+      const pObj = dObj ? dObj.periods.find(function(p) { return p.period === periodName; }) : null;
+      const catObj = appState.categories.find(function(c) { return c.id === catId; });
+      const catName = catObj ? catObj.name : '教科グループ';
+
+      document.getElementById('catPickerDateStr').value = dateStr;
+      document.getElementById('catPickerPeriodName').value = periodName;
+      document.getElementById('catPickerCatId').value = catId;
+
+      const selKey = getCategorySelectionKey(dateStr, periodName, catId);
+      const hasSelection = Object.prototype.hasOwnProperty.call(appState.categorySelections, selKey);
+      const currentChosen = hasSelection ? (appState.categorySelections[selKey] || '') : '';
+
+      const titleEl = document.getElementById('catPickerModalTitle');
+      if (titleEl) {
+        titleEl.innerHTML = '<i data-lucide="book-open-check" class="w-5 h-5 mr-2 text-purple-600"></i> ' + escapeHtmlProg(catName) + ' の教科を選択';
+      }
+
+      const metaEl = document.getElementById('catPickerMetaInfo');
+      if (metaEl) {
+        const timeStr = pObj && pObj.time ? (' (' + pObj.time + ')') : '';
+        const roomStr = (pObj && pObj.categoryRooms && pObj.categoryRooms[catId]) ? (' / 📍 ' + pObj.categoryRooms[catId]) : '';
+        metaEl.textContent = dateStr + ' ' + periodName + timeStr + roomStr + (hasSelection ? (' ｜ 現在: ' + (currentChosen || '教科未指定')) : '');
+      }
+
+      const clearBtn = document.getElementById('catPickerClearBtn');
+      if (clearBtn) {
+        clearBtn.classList.toggle('hidden', !hasSelection);
+      }
+
+      const customInput = document.getElementById('catPickerCustomInput');
+      if (customInput) customInput.value = '';
+
+      const listEl = document.getElementById('catPickerOptionsList');
+      listEl.innerHTML = '';
+
+      const groupMasters = (appState.subjectMaster || []).filter(function(m) {
+        return m.categoryId === catId;
+      });
+      const enrolledMasters = groupMasters.filter(function(m) {
+        return (appState.enrolledSubjectMasterIds || []).includes(m.id);
+      });
+      const otherMasters = groupMasters.filter(function(m) {
+        return !(appState.enrolledSubjectMasterIds || []).includes(m.id);
+      });
+
+      function appendOptionButton(label, subLabel, isCurrent, isSubtle) {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.onclick = function() {
+          selectCategorySubjectChoice(dateStr, periodName, catId, label);
+        };
+        btn.className = 'w-full text-left px-3 py-2.5 rounded-xl border text-xs font-bold flex items-center justify-between transition ' +
+          (isCurrent
+            ? 'bg-emerald-600 text-white border-emerald-500 shadow'
+            : (isSubtle
+              ? 'bg-slate-50/70 dark:bg-slate-800/50 text-slate-600 dark:text-slate-400 border-slate-200 dark:border-slate-700 hover:bg-indigo-50 dark:hover:bg-slate-800'
+              : 'bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100 border-slate-200 dark:border-slate-700 hover:bg-indigo-50 dark:hover:bg-slate-700'));
+        btn.innerHTML =
+          '<div>' +
+            '<div class="text-sm font-bold">' + escapeHtmlProg(label) + '</div>' +
+            (subLabel ? '<div class="text-[10px] opacity-80">' + escapeHtmlProg(subLabel) + '</div>' : '') +
+          '</div>' +
+          '<span class="px-2 py-0.5 rounded-full text-[11px] font-bold ' + (isCurrent ? 'bg-white text-emerald-800' : 'bg-indigo-50 dark:bg-slate-900 text-indigo-600 dark:text-indigo-300') + '">' +
+            (isCurrent ? '✓ 選択中' : '選ぶ') +
+          '</span>';
+        listEl.appendChild(btn);
+      }
+
+      if (enrolledMasters.length > 0) {
+        const h = document.createElement('div');
+        h.className = 'text-[11px] font-bold text-indigo-700 dark:text-indigo-300 px-1';
+        h.textContent = '★ 履修中の教科';
+        listEl.appendChild(h);
+        enrolledMasters.forEach(function(m) {
+          appendOptionButton(m.name, '履修登録済み', hasSelection && currentChosen === m.name, false);
+        });
+      }
+
+      if (otherMasters.length > 0) {
+        const h2 = document.createElement('div');
+        h2.className = 'text-[11px] font-bold text-slate-500 dark:text-slate-400 px-1 pt-1';
+        h2.textContent = enrolledMasters.length > 0 ? 'その他のグループ内教科' : 'グループ内の教科';
+        listEl.appendChild(h2);
+        otherMasters.forEach(function(m) {
+          appendOptionButton(m.name, 'グループ内教科', hasSelection && currentChosen === m.name, enrolledMasters.length > 0);
+        });
+      }
+
+      if (groupMasters.length === 0) {
+        const emptyMsg = document.createElement('div');
+        emptyMsg.className = 'p-3 text-center text-xs font-bold text-slate-400 bg-slate-50 dark:bg-slate-800 rounded-lg';
+        emptyMsg.textContent = 'このグループに登録された科目がありません。下の入力欄から直接入力できます。';
+        listEl.appendChild(emptyMsg);
+      }
+
+      document.getElementById('categorySubjectPickerModal').classList.remove('hidden');
+      lucide.createIcons();
+    }
+
+    function closeCategorySubjectPickerModal() {
+      const modal = document.getElementById('categorySubjectPickerModal');
+      if (modal) modal.classList.add('hidden');
+    }
+
+    function selectCategorySubjectChoice(dateStr, periodName, catId, chosenSubjectName) {
+      ensureSubjectMasterIntegrity();
+      const selKey = getCategorySelectionKey(dateStr, periodName, catId);
+      appState.categorySelections[selKey] = chosenSubjectName;
+
+      // 互換性のため pObj.subjects 側にも反映
+      const dObj = appState.dateSchedules.find(function(d) { return d.date === dateStr; });
+      const pObj = dObj ? dObj.periods.find(function(p) { return p.period === periodName; }) : null;
+      const catObj = appState.categories.find(function(c) { return c.id === catId; });
+      if (pObj) {
+        if (!pObj.subjects) pObj.subjects = [];
+        const itemUniqueId = 'cat_' + catId + '_' + periodName;
+        let existing = pObj.subjects.find(function(s) {
+          return s.id === itemUniqueId || (catObj && s.name === catObj.name);
+        });
+        if (!existing) {
+          pObj.subjects.push({
+            id: itemUniqueId,
+            name: catObj ? catObj.name : chosenSubjectName,
+            selected: true,
+            selectedSubjectName: chosenSubjectName,
+            isCategoryGroup: true,
+            categoryId: catId
+          });
+        } else {
+          existing.selected = true;
+          existing.selectedSubjectName = chosenSubjectName;
+        }
+      }
+
+      closeCategorySubjectPickerModal();
+      saveState(true);
+
+      if (document.getElementById('dateDetailModal') && !document.getElementById('dateDetailModal').classList.contains('hidden')) {
+        openDateDetailModal(dateStr);
+      }
+    }
+
+    function confirmCustomCategorySubjectSelection() {
+      const dateStr = document.getElementById('catPickerDateStr').value;
+      const periodName = document.getElementById('catPickerPeriodName').value;
+      const catId = document.getElementById('catPickerCatId').value;
+      const val = document.getElementById('catPickerCustomInput').value.trim();
+      if (!val) {
+        alert('教科名を入力してください。');
+        return;
+      }
+      selectCategorySubjectChoice(dateStr, periodName, catId, val);
+    }
+
+    function clearCategorySubjectSelection() {
+      ensureSubjectMasterIntegrity();
+      const dateStr = document.getElementById('catPickerDateStr').value;
+      const periodName = document.getElementById('catPickerPeriodName').value;
+      const catId = document.getElementById('catPickerCatId').value;
+      const selKey = getCategorySelectionKey(dateStr, periodName, catId);
+
+      delete appState.categorySelections[selKey];
+
+      const dObj = appState.dateSchedules.find(function(d) { return d.date === dateStr; });
+      const pObj = dObj ? dObj.periods.find(function(p) { return p.period === periodName; }) : null;
+      const catObj = appState.categories.find(function(c) { return c.id === catId; });
+      if (pObj && pObj.subjects) {
+        const itemUniqueId = 'cat_' + catId + '_' + periodName;
+        pObj.subjects.forEach(function(s) {
+          if (s.id === itemUniqueId || (catObj && s.name === catObj.name)) {
+            s.selected = false;
+            delete s.selectedSubjectName;
+          }
+        });
+      }
+
+      closeCategorySubjectPickerModal();
+      saveState(true);
+
+      if (document.getElementById('dateDetailModal') && !document.getElementById('dateDetailModal').classList.contains('hidden')) {
+        openDateDetailModal(dateStr);
+      }
+    }
+
     /* 🔥 受講選択の確認ワンクッションダイアログ付きトグル関数 */
     function toggleSubjectSelectedWithConfirmation(dateStr, periodName, subjectId, subjectName) {
       const dateObj = appState.dateSchedules.find(function(d) { return d.date === dateStr; });
@@ -1594,14 +1818,22 @@
       const pObj = dateObj.periods.find(function(p) { return p.period === periodName; });
       if (!pObj) return;
 
+      // 火曜スクーリング（教科グループ枠）の場合は、グループ内の教科選択モーダルを開く
+      const availSubs = getAvailableSubjectsForPeriod(dateObj, pObj);
+      const matchedAvail = availSubs.find(function(s) { return s.id === subjectId; });
+      if (matchedAvail && matchedAvail.isCategoryGroup && matchedAvail.categoryId) {
+        openCategorySubjectPickerModal(dateStr, periodName, matchedAvail.categoryId);
+        return;
+      }
+
       if (!pObj.subjects) pObj.subjects = [];
       let targetSub = pObj.subjects.find(function(s) { return s.id === subjectId || s.name === subjectName; });
 
       const currentlySelected = targetSub ? targetSub.selected : false;
 
       // ワンクッションの確認ダイアログメッセージ
-      const confirmMsg = currentlySelected 
-        ? '「' + subjectName + '」を出席予定から外しますか？' 
+      const confirmMsg = currentlySelected
+        ? '「' + subjectName + '」を出席予定から外しますか？'
         : '「' + subjectName + '」を出席する講座に追加しますか？';
 
       if (confirm(confirmMsg)) {
@@ -1780,6 +2012,7 @@
             calendarActiveSubjectNames: appState.calendarActiveSubjectNames || [],
             selectedSubjectIds: selectedSubjectIds,
             progressData: appState.progressData,
+            categorySelections: appState.categorySelections || {},
             chatMessages: appState.chatMessages,
             updatedAt: firebase.firestore.FieldValue.serverTimestamp()
           }, { merge: true });
@@ -1833,6 +2066,7 @@
             if (uData.studentClass) appState.studentClass = uData.studentClass;
             if (uData.enrolledSubjectMasterIds) appState.enrolledSubjectMasterIds = uData.enrolledSubjectMasterIds;
             if (uData.calendarActiveSubjectNames) appState.calendarActiveSubjectNames = uData.calendarActiveSubjectNames;
+            if (uData.categorySelections && typeof uData.categorySelections === 'object') appState.categorySelections = uData.categorySelections;
             if (uData.progressData && Array.isArray(uData.progressData.subjects)) {
               const currentSubTab = appState.progressData ? appState.progressData.activeSubTab : 'schooling';
               appState.progressData = uData.progressData;
@@ -2020,6 +2254,13 @@
               return s.id === itemUniqueId || s.name === catObj.name;
             });
 
+            const selKey = dSchedule ? getCategorySelectionKey(dSchedule.date, pObj.period, catId) : '';
+            const hasMapSelection = selKey && appState.categorySelections && Object.prototype.hasOwnProperty.call(appState.categorySelections, selKey);
+            const chosenSubjectName = hasMapSelection
+              ? (appState.categorySelections[selKey] || '')
+              : ((existingSub && existingSub.selectedSubjectName) ? existingSub.selectedSubjectName : '');
+            const isSelected = hasMapSelection ? true : (existingSub ? !!existingSub.selected : false);
+
             const specificRoom = (pObj.categoryRooms && pObj.categoryRooms[catId]) ? pObj.categoryRooms[catId] : (existingSub ? existingSub.room : '場所未定');
 
             results.push({
@@ -2028,7 +2269,8 @@
               teacher: existingSub ? existingSub.teacher : '',
               room: specificRoom || '場所未定',
               targetClasses: ['全クラス'],
-              selected: existingSub ? existingSub.selected : false,
+              selected: isSelected,
+              selectedSubjectName: chosenSubjectName,
               isCategoryGroup: true,
               categoryId: catId
             });
@@ -2434,7 +2676,7 @@
       const dSchedule = appState.dateSchedules.find(function(d) { return d.date === dateStr; });
       const container = document.getElementById('dateDetailPeriodsContainer');
       document.getElementById('dateDetailTitle').innerHTML = '<i data-lucide="calendar" class="w-5 h-5 mr-2 text-indigo-600"></i> ' + dateStr + (dSchedule ? ' (' + dSchedule.title + ')' : '');
-      
+
       container.innerHTML = '';
 
       if (!dSchedule) {
@@ -2449,7 +2691,7 @@
 
           const pBox = document.createElement('div');
           pBox.className = 'bg-slate-50 dark:bg-slate-800 p-3 rounded-xl border dark:border-slate-700 space-y-2';
-          pBox.innerHTML = 
+          pBox.innerHTML =
             '<div class="font-bold text-xs text-indigo-900 dark:text-indigo-300 border-b dark:border-slate-700 pb-1 flex justify-between">' +
               '<span>' + pObj.period + ' (' + pObj.time + ')</span>' +
             '</div>' +
@@ -2461,30 +2703,37 @@
           availSubs.forEach(function(sub) {
             const roundTag = (sub.roundCurrent && sub.roundTotal) ? (' <span class="text-indigo-600 dark:text-indigo-400 font-bold ml-1">' + sub.roundCurrent + '/' + sub.roundTotal + '</span>') : '';
             const btn = document.createElement('button');
-            
-            // 🔥 時間経過判定（過去かどうか）
+
             const isPast = isPeriodInPast(dSchedule.date, pObj.time);
 
-            // 表示ラベルの切替
-            let statusLabel = '＋ 受講選択';
+            let statusLabel = sub.isCategoryGroup ? '＋ 教科を選ぶ' : '＋ 受講選択';
             if (sub.selected) {
-              statusLabel = isPast ? '🟢 出席した講座' : '🟢 出席する講座';
+              if (sub.isCategoryGroup) {
+                statusLabel = isPast ? '🟢 出席済（変更）' : '🟢 出席予定（変更）';
+              } else {
+                statusLabel = isPast ? '🟢 出席した講座' : '🟢 出席する講座';
+              }
             }
+
+            const chosenBadge = (sub.isCategoryGroup && sub.selected)
+              ? '<div class="mt-1"><span class="inline-block px-2 py-0.5 rounded-full text-[11px] font-bold bg-white/25 text-white">📚 選択教科: ' + escapeHtmlProg(sub.selectedSubjectName || '未指定（タップして選択）') + '</span></div>'
+              : '';
 
             btn.onclick = function() {
               toggleSubjectSelectedWithConfirmation(dSchedule.date, pObj.period, sub.id, sub.name);
             };
 
-            btn.className = 'w-full text-left p-2.5 rounded-lg text-xs font-bold transition flex justify-between items-center ' + 
+            btn.className = 'w-full text-left p-2.5 rounded-lg text-xs font-bold transition flex justify-between items-center gap-2 ' +
               (sub.selected ? 'bg-emerald-600 text-white shadow' : 'bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-100 border dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800');
-            
-            btn.innerHTML = 
-              '<div>' +
-                '<div class="font-bold text-sm">' + sub.name + roundTag + '</div>' +
-                '<div class="text-[11px] opacity-80">📍 ' + (sub.room || '場所未定') + ' ' + (sub.teacher ? ('👨‍🏫 ' + sub.teacher) : '') + '</div>' +
+
+            btn.innerHTML =
+              '<div class="min-w-0">' +
+                '<div class="font-bold text-sm">' + escapeHtmlProg(sub.name) + roundTag + '</div>' +
+                chosenBadge +
+                '<div class="text-[11px] opacity-80 mt-0.5">📍 ' + escapeHtmlProg(sub.room || '場所未定') + ' ' + (sub.teacher ? ('👨‍🏫 ' + escapeHtmlProg(sub.teacher)) : '') + '</div>' +
               '</div>' +
-              '<span class="px-2.5 py-1 rounded font-bold text-xs shadow-sm transition ' + (sub.selected ? 'bg-white text-emerald-800' : 'bg-indigo-50 dark:bg-slate-800 text-indigo-600 dark:text-indigo-300') + '">' + 
-                statusLabel + 
+              '<span class="px-2.5 py-1 rounded font-bold text-xs shadow-sm transition shrink-0 ' + (sub.selected ? 'bg-white text-emerald-800' : 'bg-indigo-50 dark:bg-slate-800 text-indigo-600 dark:text-indigo-300') + '">' +
+                statusLabel +
               '</span>';
 
             subContainer.appendChild(btn);
@@ -3956,7 +4205,7 @@
       lucide.createIcons();
     }
 
-    /* 🔥 今日の予定レンダラー (時間経過による「出席した講座/出席する講座」自動切替) */
+    /* 🔥 今日の予定レンダラー (時間経過による「出席した講座/出席する講座」自動切替＋火曜教科選択対応) */
     function renderTodayTab() {
       const selectEl = document.getElementById('selectedDateFilter');
       if (!selectEl) return;
@@ -3998,7 +4247,7 @@
         document.getElementById('todayDateSub').textContent = '本日はスクーリングの開講予定がありません';
         document.getElementById('summaryAttend').textContent = '0 コマ';
 
-        todayList.innerHTML = 
+        todayList.innerHTML =
           '<div class="bg-slate-50 dark:bg-slate-800/50 rounded-xl p-8 text-center space-y-2 border border-slate-200 dark:border-slate-800">' +
             '<div class="text-3xl mb-1">☕</div>' +
             '<div class="font-bold text-slate-700 dark:text-slate-200 text-sm">本日はスクーリングの開講予定はありません</div>' +
@@ -4008,41 +4257,84 @@
         document.getElementById('todayDateTitle').textContent = currentSchedule.date + ' 【' + currentSchedule.title + '】';
         document.getElementById('todayDateSub').textContent = '日付ごとの専用時間割';
         let attendCount = 0;
+        const unselectedCategorySlots = [];
 
         currentSchedule.periods.forEach(function(p) {
           const availSubs = getAvailableSubjectsForPeriod(currentSchedule, p);
-          const selectedSub = availSubs.find(function(s) { return s.selected; });
+          const selectedSubs = availSubs.filter(function(s) { return s.selected; });
 
-          if (selectedSub) {
+          selectedSubs.forEach(function(selectedSub) {
             attendCount++;
-            
-            // 🔥 時間経過判定（すでに終了時間を過ぎているか）
+
             const isPast = isPeriodInPast(currentSchedule.date, p.time);
             const statusTagText = isPast ? '出席した講座' : '出席する講座';
             const statusTagBg = isPast ? 'bg-slate-700 text-white' : 'bg-emerald-600 text-white';
 
             const roundText = (selectedSub.roundCurrent && selectedSub.roundTotal) ? (' ' + selectedSub.roundCurrent + '/' + selectedSub.roundTotal) : '';
+            const mainTitle = (selectedSub.isCategoryGroup && selectedSub.selectedSubjectName)
+              ? selectedSub.selectedSubjectName
+              : selectedSub.name;
+            const groupSubTag = selectedSub.isCategoryGroup
+              ? '<span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-purple-100 dark:bg-purple-950 text-purple-800 dark:text-purple-200 ml-1.5">' + escapeHtmlProg(selectedSub.name) + '</span>'
+              : '';
+
             const card = document.createElement('div');
-            card.className = 'p-3.5 rounded-xl border border-emerald-200 dark:border-emerald-800 bg-emerald-50 dark:bg-emerald-950/50 flex justify-between items-start shadow-sm';
-            card.innerHTML = 
-              '<div class="space-y-1">' +
+            card.className = 'p-3.5 rounded-xl border border-emerald-200 dark:border-emerald-800 bg-emerald-50 dark:bg-emerald-950/50 flex justify-between items-start gap-2 shadow-sm';
+            card.innerHTML =
+              '<div class="space-y-1 min-w-0">' +
                 '<div class="flex items-center space-x-2">' +
-                  '<span class="font-bold text-emerald-900 dark:text-emerald-300 text-xs sm:text-sm">' + p.period + '</span>' +
-                  '<span class="text-[11px] bg-emerald-200/80 text-emerald-800 px-2 py-0.5 rounded font-mono font-semibold">' + p.time + '</span>' +
+                  '<span class="font-bold text-emerald-900 dark:text-emerald-300 text-xs sm:text-sm">' + escapeHtmlProg(p.period) + '</span>' +
+                  '<span class="text-[11px] bg-emerald-200/80 text-emerald-800 px-2 py-0.5 rounded font-mono font-semibold">' + escapeHtmlProg(p.time || '') + '</span>' +
                 '</div>' +
-                '<div class="text-sm font-bold text-slate-800 dark:text-slate-100">' + selectedSub.name + roundText + '</div>' +
-                '<div class="text-[11px] text-slate-600 dark:text-slate-400">📍 ' + (selectedSub.room || '場所未定') + ' ' + (selectedSub.teacher ? ('👨‍🏫 ' + selectedSub.teacher) : '') + '</div>' +
+                '<div class="text-sm font-bold text-slate-800 dark:text-slate-100 flex items-center flex-wrap">' +
+                  '<span>' + escapeHtmlProg(mainTitle) + escapeHtmlProg(roundText) + '</span>' +
+                  groupSubTag +
+                '</div>' +
+                '<div class="text-[11px] text-slate-600 dark:text-slate-400">📍 ' + escapeHtmlProg(selectedSub.room || '場所未定') + ' ' + (selectedSub.teacher ? ('👨‍🏫 ' + escapeHtmlProg(selectedSub.teacher)) : '') + '</div>' +
               '</div>' +
-              '<span class="text-xs font-bold px-2.5 py-1 rounded-full shadow-sm shrink-0 ' + statusTagBg + '">' + statusTagText + '</span>';
+              '<div class="flex flex-col items-end space-y-1.5 shrink-0">' +
+                '<span class="text-xs font-bold px-2.5 py-1 rounded-full shadow-sm ' + statusTagBg + '">' + statusTagText + '</span>' +
+                (selectedSub.isCategoryGroup
+                  ? '<button type="button" onclick="openCategorySubjectPickerModal(\'' + currentSchedule.date + '\', \'' + p.period + '\', \'' + selectedSub.categoryId + '\')" class="text-[11px] font-bold px-2.5 py-1 rounded-lg bg-white dark:bg-slate-800 text-purple-700 dark:text-purple-300 border border-purple-300 dark:border-purple-700 shadow-sm active:scale-95 transition">📚 教科変更</button>'
+                  : '') +
+              '</div>';
             todayList.appendChild(card);
-          }
+          });
+
+          // 未選択の教科グループ枠（火曜スクーリング等）を控えておき、この画面からも選べるようにする
+          availSubs.filter(function(s) { return s.isCategoryGroup && !s.selected; }).forEach(function(catSub) {
+            unselectedCategorySlots.push({ period: p.period, time: p.time, sub: catSub });
+          });
         });
 
         if (attendCount === 0) {
-          todayList.innerHTML = 
+          todayList.innerHTML =
             '<div class="bg-slate-50 dark:bg-slate-800/50 rounded-xl p-6 text-center text-xs font-bold text-slate-400 border border-slate-200 dark:border-slate-800">' +
               'この開講日に登録・選択された受講予定コマはありません。' +
             '</div>';
+        }
+
+        if (unselectedCategorySlots.length > 0) {
+          const quickBox = document.createElement('div');
+          quickBox.className = 'mt-3 p-3 rounded-xl border border-purple-200 dark:border-purple-900/60 bg-purple-50/50 dark:bg-slate-800/60 space-y-2';
+          quickBox.innerHTML =
+            '<div class="text-xs font-bold text-purple-900 dark:text-purple-300 flex items-center">' +
+              '<i data-lucide="book-open-check" class="w-4 h-4 mr-1.5"></i> 教科グループから受講教科を選ぶ' +
+            '</div>' +
+            '<div class="flex flex-wrap gap-1.5" id="todayQuickCatPickerArea"></div>';
+          todayList.appendChild(quickBox);
+
+          const btnArea = quickBox.querySelector('#todayQuickCatPickerArea');
+          unselectedCategorySlots.forEach(function(item) {
+            const btn = document.createElement('button');
+            btn.type = 'button';
+            btn.onclick = function() {
+              openCategorySubjectPickerModal(currentSchedule.date, item.period, item.sub.categoryId);
+            };
+            btn.className = 'px-2.5 py-1.5 rounded-lg bg-white dark:bg-slate-900 border border-purple-300 dark:border-slate-700 text-xs font-bold text-slate-800 dark:text-slate-100 hover:bg-purple-100 dark:hover:bg-slate-800 shadow-sm transition';
+            btn.textContent = item.period + '：' + item.sub.name + '（＋教科を選ぶ）';
+            btnArea.appendChild(btn);
+          });
         }
 
         document.getElementById('summaryAttend').textContent = attendCount + ' コマ';
@@ -4097,13 +4389,13 @@
       renderList.forEach(function(dSchedule) {
         const dateCard = document.createElement('div');
         dateCard.className = 'bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm p-4 space-y-3';
-        dateCard.innerHTML = 
+        dateCard.innerHTML =
           '<div class="flex justify-between items-center border-b dark:border-slate-800 pb-2">' +
             '<div>' +
               '<span class="text-xs font-bold bg-emerald-100 text-emerald-900 px-2.5 py-1 rounded-full">' + dSchedule.date + '</span>' +
               '<h3 class="font-bold text-slate-800 dark:text-slate-100 text-base inline-block ml-2">' + dSchedule.title + '</h3>' +
             '</div>' +
-            (appState.isAdmin ? 
+            (appState.isAdmin ?
               '<div class="flex space-x-1.5">' +
                 '<button onclick="saveDateAsTemplate(\'' + dSchedule.date + '\')" class="text-xs text-amber-900 bg-amber-100 hover:bg-amber-200 border border-amber-300 px-2.5 py-1 rounded-lg font-bold shadow-sm transition flex items-center">' +
                   '★ パターン保存' +
@@ -4112,7 +4404,7 @@
               '</div>' : '') +
           '</div>' +
           '<div class="space-y-3" id="periods-' + dSchedule.date.replace(/[^a-zA-Z0-9]/g, '_') + '"></div>' +
-          (appState.isAdmin ? 
+          (appState.isAdmin ?
             '<div class="pt-2 border-t dark:border-slate-800 text-center">' +
               '<button onclick="openEditPeriodModal(\'' + dSchedule.date + '\', \'\')" class="bg-indigo-50 dark:bg-slate-800 hover:bg-indigo-100 text-indigo-700 dark:text-indigo-300 px-4 py-2 rounded-lg text-xs font-bold transition shadow-sm border dark:border-slate-700 w-full flex items-center justify-center">' +
                 '<span>＋ 新しいコマ枠を追加</span>' +
@@ -4126,17 +4418,17 @@
 
           const pBox = document.createElement('div');
           pBox.className = 'bg-slate-50 dark:bg-slate-800/60 p-3 rounded-lg border dark:border-slate-700 space-y-2';
-          
+
           let headerRightBtns = '';
           if (appState.isAdmin) {
-            headerRightBtns = 
+            headerRightBtns =
               '<div class="flex items-center space-x-2">' +
                 '<button onclick="openAddSubjectModal(\'' + dSchedule.date + '\', \'' + pObj.period + '\')" class="text-[11px] bg-emerald-600 hover:bg-emerald-700 text-white font-bold px-2 py-0.5 rounded shadow">＋ 授業追加</button>' +
                 '<button onclick="openEditPeriodModal(\'' + dSchedule.date + '\', \'' + pObj.period + '\')" class="text-[11px] text-indigo-600 dark:text-indigo-400 font-bold hover:underline">✏️ コマ編集</button>' +
               '</div>';
           }
 
-          pBox.innerHTML = 
+          pBox.innerHTML =
             '<div class="flex justify-between items-center text-xs font-bold border-b dark:border-slate-700 pb-1.5">' +
               '<span class="text-slate-800 dark:text-slate-200">' + pObj.period + ' (' + (pObj.time || '時間未指定') + ')</span>' +
               headerRightBtns +
@@ -4145,7 +4437,7 @@
           periodsContainer.appendChild(pBox);
 
           const subsContainer = pBox.querySelector('#subs-' + dSchedule.date.replace(/[^a-zA-Z0-9]/g, '_') + '-' + pObj.period.replace(/[^a-zA-Z0-9]/g, '_'));
-          
+
           if (availSubs.length === 0) {
             subsContainer.innerHTML = '<div class="text-[11px] text-slate-400 font-bold p-1">このコマであなたが履修している対象開講授業はありません。</div>';
           } else {
@@ -4154,27 +4446,35 @@
               const roomTeacherText = (sub.room || sub.teacher) ? ((sub.room || '') + ' ' + (sub.teacher || '')) : '場所未定';
               const targetClassesText = normalizeTargetClasses(sub.targetClasses).join(', ');
 
-              // 🔥 時間経過判定（過去かどうか）
               const isPast = isPeriodInPast(dSchedule.date, pObj.time);
 
-              let statusLabel = '＋ 受講選択';
+              let statusLabel = sub.isCategoryGroup ? '＋ 教科を選ぶ' : '＋ 受講選択';
               if (sub.selected) {
-                statusLabel = isPast ? '🟢 出席した講座' : '🟢 出席する講座';
+                if (sub.isCategoryGroup) {
+                  statusLabel = isPast ? '🟢 出席済（変更）' : '🟢 出席予定（変更）';
+                } else {
+                  statusLabel = isPast ? '🟢 出席した講座' : '🟢 出席する講座';
+                }
               }
 
+              const chosenBadgeHtml = (sub.isCategoryGroup && sub.selected)
+                ? '<div class="mt-1"><span class="inline-block px-2 py-0.5 rounded-full text-xs font-bold bg-white/25 text-white">📚 選択教科: ' + escapeHtmlProg(sub.selectedSubjectName || '未指定（タップして選択）') + '</span></div>'
+                : '';
+
               const div = document.createElement('div');
-              div.className = 'p-3 rounded-xl border transition flex items-center justify-between gap-2 ' + 
+              div.className = 'p-3 rounded-xl border transition flex items-center justify-between gap-2 ' +
                 (sub.selected ? 'bg-emerald-600 text-white shadow border-emerald-500' : 'bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-100 border-slate-200 dark:border-slate-700');
 
-              div.innerHTML = 
-                '<div class="flex-1 cursor-pointer" onclick="toggleSubjectSelectedWithConfirmation(\'' + dSchedule.date + '\', \'' + pObj.period + '\', \'' + sub.id + '\', \'' + sub.name + '\')">' +
-                  '<div class="font-bold text-sm sm:text-base flex items-center space-x-2">' +
-                    '<span>' + sub.name + '</span>' +
-                    '<span class="text-xs opacity-90 font-mono bg-black/10 dark:bg-white/10 px-1.5 py-0.5 rounded">' + roundText + '</span>' +
+              div.innerHTML =
+                '<div class="flex-1 cursor-pointer min-w-0" onclick="toggleSubjectSelectedWithConfirmation(\'' + dSchedule.date + '\', \'' + pObj.period + '\', \'' + sub.id + '\', \'' + sub.name + '\')">' +
+                  '<div class="font-bold text-sm sm:text-base flex items-center flex-wrap gap-1.5">' +
+                    '<span>' + escapeHtmlProg(sub.name) + '</span>' +
+                    (roundText ? '<span class="text-xs opacity-90 font-mono bg-black/10 dark:bg-white/10 px-1.5 py-0.5 rounded">' + escapeHtmlProg(roundText) + '</span>' : '') +
                   '</div>' +
+                  chosenBadgeHtml +
                   '<div class="text-xs opacity-80 mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5">' +
-                    '<span>📍 ' + roomTeacherText + '</span>' +
-                    (!sub.isCategoryGroup ? '<span class="text-[10px] bg-indigo-100 text-indigo-900 dark:bg-indigo-950 dark:text-indigo-200 px-1.5 py-0.2 rounded">対象: ' + targetClassesText + '</span>' : '') +
+                    '<span>📍 ' + escapeHtmlProg(roomTeacherText) + '</span>' +
+                    (!sub.isCategoryGroup ? '<span class="text-[10px] bg-indigo-100 text-indigo-900 dark:bg-indigo-950 dark:text-indigo-200 px-1.5 py-0.2 rounded">対象: ' + escapeHtmlProg(targetClassesText) + '</span>' : '') +
                   '</div>' +
                 '</div>' +
 
@@ -4183,7 +4483,7 @@
                     statusLabel +
                   '</button>' +
 
-                  (appState.isAdmin ? 
+                  (appState.isAdmin ?
                     '<div class="flex items-center space-x-1 pl-1 border-l border-slate-200 dark:border-slate-700">' +
                       '<button onclick="moveSubjectInPeriod(\'' + dSchedule.date + '\', \'' + pObj.period + '\', \'' + sub.id + '\', -1)" class="p-1 text-[11px] font-bold bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 rounded" title="上に移動">▲</button>' +
                       '<button onclick="moveSubjectInPeriod(\'' + dSchedule.date + '\', \'' + pObj.period + '\', \'' + sub.id + '\', 1)" class="p-1 text-[11px] font-bold bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 rounded" title="下に移動">▼</button>' +
@@ -4413,15 +4713,17 @@
           if (!isPeriodInPast(dSchedule.date, pObj.time)) return;
           const availSubs = getAvailableSubjectsForPeriod(dSchedule, pObj);
           availSubs.forEach(function(sub) {
-            if (!sub.selected || sub.isCategoryGroup) return;
+            if (!sub.selected) return;
+            if (sub.isCategoryGroup && !sub.selectedSubjectName) return;
+            const effectiveName = sub.isCategoryGroup ? sub.selectedSubjectName : sub.name;
             allAutoEvents.push({
-              cleanSub: stripTermAndCode(sub.name),
-              rawMatchKey: normalizeProgText(sub.name),
-              explicitTerm: detectExplicitTerm(sub.name),
+              cleanSub: stripTermAndCode(effectiveName),
+              rawMatchKey: normalizeProgText(effectiveName),
+              explicitTerm: detectExplicitTerm(effectiveName),
               dateTerm: dateTerm,
               label: formatDateToMD(dSchedule.date),
               fullDate: dSchedule.date,
-              period: pObj.period,
+              period: sub.isCategoryGroup ? (pObj.period + '・' + sub.name) : pObj.period,
               source: 'auto'
             });
           });
