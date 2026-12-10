@@ -310,7 +310,7 @@
                   単位・進捗状況（情報提供）
                 </h2>
                 <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-                  スクーリング出席（4〜9月＝前期 / 10〜3月＝後期で時間割と自動同期）・レポート・特活時数を各自で管理できます
+                  スクーリング出席（前期の空きを優先して時間割と自動同期）・レポート・特活時数を各自で管理できます
                 </p>
               </div>
               <div class="flex items-center flex-wrap gap-1.5 shrink-0">
@@ -4343,65 +4343,125 @@
       );
     }
 
-    function getAutoSyncedAttendanceForRow(row) {
-      const matchKey = normalizeProgText(row.matchSubject || '');
-      if (!matchKey) return [];
+    function computeProgressAutoAllocationMap() {
+      const subjects = (appState.progressData && appState.progressData.subjects) ? appState.progressData.subjects : [];
+      const resultMap = {};
+      subjects.forEach(function(row) {
+        resultMap[row.id] = [];
+      });
 
-      const synced = [];
-      (appState.dateSchedules || []).forEach(function(dSchedule) {
+      // 1. matchSubject (正規化) ごとに進捗行をグループ化
+      const groups = {};
+      subjects.forEach(function(row) {
+        const cleanMatch = stripTermAndCode(row.matchSubject || '');
+        if (!cleanMatch) return;
+        if (!groups[cleanMatch]) groups[cleanMatch] = [];
+        groups[cleanMatch].push(row);
+      });
+
+      // 2. 時間割から「出席した講座」を時系列順で全収集
+      const allAutoEvents = [];
+      const sortedSchedules = (appState.dateSchedules || []).slice().sort(function(a, b) {
+        return String(a.date || '').localeCompare(String(b.date || ''));
+      });
+
+      sortedSchedules.forEach(function(dSchedule) {
         const dateTerm = getTermFromDateStr(dSchedule.date);
         (dSchedule.periods || []).forEach(function(pObj) {
           if (!isPeriodInPast(dSchedule.date, pObj.time)) return;
           const availSubs = getAvailableSubjectsForPeriod(dSchedule, pObj);
           availSubs.forEach(function(sub) {
             if (!sub.selected || sub.isCategoryGroup) return;
-
-            const explicitTerm = detectExplicitTerm(sub.name);
-            const effectiveTerm = explicitTerm || dateTerm;
-            if (row.term && row.term !== 'all' && row.term !== effectiveTerm) return;
-
-            const cleanSub = stripTermAndCode(sub.name);
-            const cleanMatch = stripTermAndCode(row.matchSubject);
-            if (cleanSub === cleanMatch || cleanSub === matchKey) {
-              synced.push({
-                label: formatDateToMD(dSchedule.date),
-                fullDate: dSchedule.date,
-                period: pObj.period,
-                source: 'auto'
-              });
-            }
+            allAutoEvents.push({
+              cleanSub: stripTermAndCode(sub.name),
+              rawMatchKey: normalizeProgText(sub.name),
+              explicitTerm: detectExplicitTerm(sub.name),
+              dateTerm: dateTerm,
+              label: formatDateToMD(dSchedule.date),
+              fullDate: dSchedule.date,
+              period: pObj.period,
+              source: 'auto'
+            });
           });
         });
       });
 
-      return synced;
+      // 3. 科目グループごとに前期の空きを優先して割り当て（達成後は後期へ）
+      Object.keys(groups).forEach(function(cleanMatch) {
+        const groupRows = groups[cleanMatch];
+        const zenkiRows = groupRows.filter(function(r) { return r.term === 'zenki'; });
+        const koukiRows = groupRows.filter(function(r) { return r.term === 'kouki'; });
+        const allRows = groupRows.filter(function(r) { return !r.term || r.term === 'all'; });
+
+        const events = allAutoEvents.filter(function(ev) {
+          return ev.cleanSub === cleanMatch || ev.rawMatchKey === cleanMatch;
+        });
+
+        // グループ内の手動登録日付を集計して重複カウントを防止
+        const manualPool = {};
+        const assignedCounts = {};
+        groupRows.forEach(function(r) {
+          assignedCounts[r.id] = (r.manualDates || []).length;
+          (r.manualDates || []).forEach(function(d) {
+            const md = formatDateToMD(d);
+            manualPool[md] = (manualPool[md] || 0) + 1;
+          });
+        });
+
+        events.forEach(function(ev) {
+          if (manualPool[ev.label] > 0) {
+            manualPool[ev.label]--;
+            return;
+          }
+
+          let targetRow = null;
+
+          if (ev.explicitTerm === 'zenki' && zenkiRows.length > 0) {
+            targetRow = zenkiRows[0];
+          } else if (ev.explicitTerm === 'kouki' && koukiRows.length > 0) {
+            targetRow = koukiRows[0];
+          } else if (zenkiRows.length > 0 || koukiRows.length > 0) {
+            // 後期受講でも、前期の必要出席回数が未達なら前期へ優先して充当
+            const openZenki = zenkiRows.find(function(r) {
+              const req = parseInt(r.reqSchooling, 10) || 0;
+              return req > 0 && assignedCounts[r.id] < req;
+            });
+
+            if (openZenki) {
+              targetRow = openZenki;
+            } else if (ev.dateTerm === 'zenki' && zenkiRows.length > 0) {
+              targetRow = zenkiRows[0];
+            } else if (koukiRows.length > 0) {
+              targetRow = koukiRows[0];
+            } else if (zenkiRows.length > 0) {
+              targetRow = zenkiRows[0];
+            }
+          } else if (allRows.length > 0) {
+            targetRow = allRows[0];
+          }
+
+          if (targetRow) {
+            resultMap[targetRow.id].push({
+              label: ev.label,
+              fullDate: ev.fullDate,
+              period: ev.period,
+              source: 'auto'
+            });
+            assignedCounts[targetRow.id]++;
+          }
+        });
+      });
+
+      return resultMap;
     }
 
     function getCombinedAttendanceEntries(row) {
       const manual = (row.manualDates || []).map(function(d, idx) {
         return { label: formatDateToMD(d), raw: d, source: 'manual', manualIdx: idx };
       });
-      const auto = getAutoSyncedAttendanceForRow(row);
-
-      // 同じ日付（M/D）が手動登録にすでにある場合は、自動同期側の重複を除外
-      const manualCountMap = {};
-      manual.forEach(function(item) {
-        manualCountMap[item.label] = (manualCountMap[item.label] || 0) + 1;
-      });
-
-      const autoUsedMap = {};
-      const filteredAuto = [];
-      auto.forEach(function(item) {
-        const alreadyManual = manualCountMap[item.label] || 0;
-        const used = autoUsedMap[item.label] || 0;
-        if (used < alreadyManual) {
-          autoUsedMap[item.label] = used + 1;
-        } else {
-          filteredAuto.push(item);
-        }
-      });
-
-      return manual.concat(filteredAuto);
+      const allocMap = computeProgressAutoAllocationMap();
+      const auto = allocMap[row.id] || [];
+      return manual.concat(auto);
     }
 
     function touchProgressTimestamp() {
@@ -4460,7 +4520,7 @@
       const footEl = document.getElementById('progressFootnote');
       if (footEl) {
         footEl.textContent = isSchooling
-          ? '※赤線は、年間で出席すべき回数を示しています。時間割の「出席した講座」は 4〜9月＝前期 / 10〜3月＝後期 として自動反映されます。'
+          ? '※赤線は、年間で出席すべき回数を示しています。後期（10〜3月）の受講でも、前期の必要回数が未達の場合は前期分へ優先して自動反映されます。'
           : '※日付はレポートを学校で最初に受け付けた日です。各マスをタップすると状態と日付を切り替えられます。';
       }
 
