@@ -354,9 +354,7 @@
                 <div class="flex items-center space-x-1.5">
                   <button onclick="adjustTokkatsuHours(-0.5)" class="px-2 py-1 rounded bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-xs font-bold border dark:border-slate-700 active:scale-95 transition">-0.5</button>
                   <button onclick="adjustTokkatsuHours(0.5)" class="px-2 py-1 rounded bg-sky-600 hover:bg-sky-700 text-white text-xs font-bold shadow active:scale-95 transition">+0.5</button>
-                  <button onclick="editTokkatsuHoursPrompt()" class="px-2.5 py-1 rounded bg-indigo-50 dark:bg-slate-800 hover:bg-indigo-100 text-indigo-700 dark:text-indigo-300 text-xs font-bold border border-indigo-200 dark:border-slate-700 transition">直接入力</button>
-                </div>
-              </div>
+                  \1\n              <div id="tokkatsuBreakdownDisplay" class="text-[11px] font-bold text-slate-500 dark:text-slate-400"></div>
 
               <div class="overflow-x-auto">
                 <div class="min-w-[320px]">
@@ -1535,7 +1533,7 @@
           { id: 'prog_13', name: '保健１', matchSubject: '保健1', term: 'all', reqSchooling: 1, reqReport: 3, manualDates: [], reportSlots: {} },
           { id: 'prog_14', name: '出校C01', matchSubject: '出校', term: 'all', reqSchooling: 0, reqReport: 0, manualDates: [], reportSlots: {} },
           { id: 'prog_15', name: 'ＬＨＲ C01', matchSubject: 'LHR', term: 'all', reqSchooling: 0, reqReport: 0, manualDates: [], reportSlots: {} },
-          { id: 'prog_16', name: 'ＳＨＲ C01', matchSubject: 'SHR', term: 'all', reqSchooling: 0, reqReport: 0, manualDates: [], reportSlots: {} }
+          { id: 'prog_16', name: 'ＳＨＲ C01', matchSubject: 'SHR, comTime', term: 'all', reqSchooling: 0, reqReport: 0, manualDates: [], reportSlots: {} }
         ]
       }
     };
@@ -4721,6 +4719,37 @@
       );
     }
 
+    function getProgressRowMatchKeys(row) {
+      const raw = String((row && row.matchSubject) || '');
+      const keys = raw
+        .split(/[,、/]/)
+        .map(function(s) { return stripTermAndCode(s.trim()); })
+        .filter(Boolean);
+
+      const normName = normalizeProgText((row && row.name) || '');
+      const normMatch = normalizeProgText(raw);
+      if ((normName.indexOf('shr') !== -1 || normMatch.indexOf('shr') !== -1) && keys.indexOf('comtime') === -1) {
+        keys.push('comtime');
+      }
+      return keys;
+    }
+
+    function getProgressRowUnitWeight(row) {
+      const text = normalizeProgText(((row && row.name) || '') + ' ' + ((row && row.matchSubject) || ''));
+      if (text.indexOf('shr') !== -1 || text.indexOf('comtime') !== -1) return 0.5;
+      if (text.indexOf('lhr') !== -1) return 1.0;
+      return null;
+    }
+
+    function formatUnitsNumber(num) {
+      const rounded = Math.round((Number(num) || 0) * 10) / 10;
+      return Number.isInteger(rounded) ? String(rounded) : rounded.toFixed(1);
+    }
+
+    function isSpecialActivityMatchKey(key) {
+      return key === 'comtime' || key === 'shr' || key === 'lhr';
+    }
+
     function computeProgressAutoAllocationMap() {
       const subjects = (appState.progressData && appState.progressData.subjects) ? appState.progressData.subjects : [];
       const resultMap = {};
@@ -4728,13 +4757,21 @@
         resultMap[row.id] = [];
       });
 
-      // 1. matchSubject (正規化) ごとに進捗行をグループ化
+      // 1. 主キーごとに進捗行をグループ化（SHR行には自動で comTime も含める）
       const groups = {};
       subjects.forEach(function(row) {
-        const cleanMatch = stripTermAndCode(row.matchSubject || '');
-        if (!cleanMatch) return;
-        if (!groups[cleanMatch]) groups[cleanMatch] = [];
-        groups[cleanMatch].push(row);
+        const keys = getProgressRowMatchKeys(row);
+        if (keys.length === 0) return;
+        const primaryKey = keys[0];
+        if (!groups[primaryKey]) {
+          groups[primaryKey] = { rows: [], keys: [] };
+        }
+        groups[primaryKey].rows.push(row);
+        keys.forEach(function(k) {
+          if (groups[primaryKey].keys.indexOf(k) === -1) {
+            groups[primaryKey].keys.push(k);
+          }
+        });
       });
 
       // 2. 時間割から「出席した講座」を時系列順で全収集
@@ -4750,8 +4787,22 @@
           const availSubs = getAvailableSubjectsForPeriod(dSchedule, pObj);
           availSubs.forEach(function(sub) {
             if (!sub.selected) return;
-            if (sub.isCategoryGroup && !sub.selectedSubjectName) return;
-            const effectiveName = sub.isCategoryGroup ? sub.selectedSubjectName : sub.name;
+
+            let effectiveName = sub.name;
+            if (sub.isCategoryGroup) {
+              if (sub.selectedSubjectName) {
+                effectiveName = sub.selectedSubjectName;
+              } else {
+                // comTime / SHR / LHR はグループ名そのままでも自動反映対象にする
+                const normCatName = normalizeProgText(sub.name);
+                if (normCatName.indexOf('comtime') !== -1 || normCatName.indexOf('shr') !== -1 || normCatName.indexOf('lhr') !== -1) {
+                  effectiveName = sub.name;
+                } else {
+                  return;
+                }
+              }
+            }
+
             allAutoEvents.push({
               cleanSub: stripTermAndCode(effectiveName),
               rawMatchKey: normalizeProgText(effectiveName),
@@ -4767,14 +4818,22 @@
       });
 
       // 3. 科目グループごとに前期の空きを優先して割り当て（達成後は後期へ）
-      Object.keys(groups).forEach(function(cleanMatch) {
-        const groupRows = groups[cleanMatch];
+      Object.keys(groups).forEach(function(primaryKey) {
+        const groupInfo = groups[primaryKey];
+        const groupRows = groupInfo.rows;
+        const matchKeys = groupInfo.keys;
         const zenkiRows = groupRows.filter(function(r) { return r.term === 'zenki'; });
         const koukiRows = groupRows.filter(function(r) { return r.term === 'kouki'; });
         const allRows = groupRows.filter(function(r) { return !r.term || r.term === 'all'; });
 
         const events = allAutoEvents.filter(function(ev) {
-          return ev.cleanSub === cleanMatch || ev.rawMatchKey === cleanMatch;
+          return matchKeys.some(function(key) {
+            if (ev.cleanSub === key || ev.rawMatchKey === key) return true;
+            if (isSpecialActivityMatchKey(key)) {
+              return ev.cleanSub.indexOf(key) !== -1 || ev.rawMatchKey.indexOf(key) !== -1;
+            }
+            return false;
+          });
         });
 
         // グループ内の手動登録日付を集計して重複カウントを防止
@@ -4801,7 +4860,6 @@
           } else if (ev.explicitTerm === 'kouki' && koukiRows.length > 0) {
             targetRow = koukiRows[0];
           } else if (zenkiRows.length > 0 || koukiRows.length > 0) {
-            // 後期受講でも、前期の必要出席回数が未達なら前期へ優先して充当
             const openZenki = zenkiRows.find(function(r) {
               const req = parseInt(r.reqSchooling, 10) || 0;
               return req > 0 && assignedCounts[r.id] < req;
@@ -4989,7 +5047,7 @@
           '</div>' +
         '</div>' +
         '<div class="flex items-center justify-between gap-2 px-2.5 py-1.5 border-b border-slate-200 dark:border-slate-800 bg-white/60 dark:bg-slate-900/80">' +
-          '<span class="text-[10px] font-bold text-slate-500 dark:text-slate-400">計 ' + entries.length + '回（自動 ' + autoCount + ' / 手動 ' + manualCount + '）</span>' +
+          '<span class="text-[10px] font-bold text-slate-500 dark:text-slate-400">' + (function() { const w = getProgressRowUnitWeight(row); const unitText = w !== null ? (' ＝ ' + formatUnitsNumber(entries.length * w) + '単位') : ''; return '計 ' + entries.length + '回' + unitText + '（自動 ' + autoCount + ' / 手動 ' + manualCount + '）'; })() + '</span>' +
           '<div class="flex items-center space-x-1.5 shrink-0">' +
             '<button type="button" onclick="quickRemoveManualAttendance(\'' + row.id + '\')" class="px-2 py-0.5 rounded bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-[11px] font-bold border dark:border-slate-700 active:scale-95 transition">-1</button>' +
             '<button type="button" onclick="quickAddTodayAttendance(\'' + row.id + '\')" class="px-2 py-0.5 rounded bg-sky-600 hover:bg-sky-700 text-white text-[11px] font-bold shadow active:scale-95 transition">+今日</button>' +
@@ -5070,10 +5128,59 @@
       return card;
     }
 
+    function getTokkatsuBreakdown() {
+      const subjects = (appState.progressData && appState.progressData.subjects) ? appState.progressData.subjects : [];
+      const allocMap = computeProgressAutoAllocationMap();
+
+      let lhrCount = 0;
+      let shrCount = 0;
+
+      subjects.forEach(function(row) {
+        const w = getProgressRowUnitWeight(row);
+        if (w === null) return;
+        const manualLen = Array.isArray(row.manualDates) ? row.manualDates.length : 0;
+        const autoLen = (allocMap[row.id] || []).length;
+        const cnt = manualLen + autoLen;
+        if (w === 0.5) {
+          shrCount += cnt;
+        } else if (w === 1.0) {
+          lhrCount += cnt;
+        }
+      });
+
+      const lhrHours = Math.round(lhrCount * 1.0 * 10) / 10;
+      const shrHours = Math.round(shrCount * 0.5 * 10) / 10;
+      const autoHours = Math.round((lhrHours + shrHours) * 10) / 10;
+      const extraHours = Math.round((Number(appState.progressData.tokkatsuHours) || 0) * 10) / 10;
+      const totalHours = Math.max(0, Math.round((autoHours + extraHours) * 10) / 10);
+
+      return {
+        lhrCount: lhrCount,
+        lhrHours: lhrHours,
+        shrCount: shrCount,
+        shrHours: shrHours,
+        autoHours: autoHours,
+        extraHours: extraHours,
+        totalHours: totalHours
+      };
+    }
+
     function renderTokkatsuSection() {
-      const hours = Number(appState.progressData.tokkatsuHours) || 0;
+      const info = getTokkatsuBreakdown();
+      const hours = info.totalHours;
+
       const totalEl = document.getElementById('tokkatsuTotalDisplay');
-      if (totalEl) totalEl.textContent = Number.isInteger(hours) ? String(hours) : hours.toFixed(1);
+      if (totalEl) totalEl.textContent = formatUnitsNumber(hours);
+
+      const bdEl = document.getElementById('tokkatsuBreakdownDisplay');
+      if (bdEl) {
+        let text = '自動合算：LHR ' + formatUnitsNumber(info.lhrHours) + '（' + info.lhrCount + '回×1）＋ SHR ' + formatUnitsNumber(info.shrHours) + '（' + info.shrCount + '回×0.5）';
+        if (info.extraHours !== 0) {
+          const sign = info.extraHours > 0 ? '＋ ' : '− ';
+          text += ' ' + sign + 'その他 ' + formatUnitsNumber(Math.abs(info.extraHours));
+        }
+        bdEl.textContent = text;
+      }
 
       const barEl = document.getElementById('tokkatsuBarGrid');
       if (!barEl) return;
@@ -5093,23 +5200,35 @@
     }
 
     function adjustTokkatsuHours(delta) {
-      const current = Number(appState.progressData.tokkatsuHours) || 0;
-      const next = Math.max(0, Math.round((current + delta) * 10) / 10);
-      appState.progressData.tokkatsuHours = next;
+      const info = getTokkatsuBreakdown();
+      const nextExtra = Math.round((info.extraHours + delta) * 10) / 10;
+      if (info.autoHours + nextExtra < 0) return;
+      appState.progressData.tokkatsuHours = nextExtra;
       touchProgressTimestamp();
       saveState(true);
     }
 
     function editTokkatsuHoursPrompt() {
-      const current = Number(appState.progressData.tokkatsuHours) || 0;
-      const val = prompt('特別活動出席時数（合計）を入力してください（例: 20.5）:', String(current));
+      const info = getTokkatsuBreakdown();
+      const val = prompt(
+        '特別活動出席時数の「合計」を入力してください（例: 20.5）\n' +
+        '現在の自動合算：LHR ' + formatUnitsNumber(info.lhrHours) + ' ＋ SHR ' + formatUnitsNumber(info.shrHours) + ' ＝ ' + formatUnitsNumber(info.autoHours) + '\n' +
+        '※空欄にすると「その他」を0に戻し、LHR＋SHRのみの合計にします:',
+        formatUnitsNumber(info.totalHours)
+      );
       if (val === null) return;
+      if (val.trim() === '') {
+        appState.progressData.tokkatsuHours = 0;
+        touchProgressTimestamp();
+        saveState(true);
+        return;
+      }
       const num = parseFloat(val);
       if (isNaN(num) || num < 0) {
         alert('0以上の数値を入力してください。');
         return;
       }
-      appState.progressData.tokkatsuHours = Math.round(num * 10) / 10;
+      appState.progressData.tokkatsuHours = Math.round((num - info.autoHours) * 10) / 10;
       touchProgressTimestamp();
       saveState(true);
     }
