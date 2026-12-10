@@ -76,13 +76,20 @@ jobs:
           chmod +x gradlew
           ./gradlew assembleDebug --no-daemon --no-parallel
 
-      - name: Create or Update GitHub Release
-        uses: softprops/action-gh-release@v2
-        with:
-          tag_name: latest
-          name: "時間割プロ 最新版 (APK)"
-          body: "厚木清南高校通信制 家族共有時間割アプリの最新ビルドです（ビルド #${{ github.run_number }}）。"
-          files: android/app/build/outputs/apk/debug/app-debug.apk
-          make_latest: true
+      - name: Create or Update GitHub Release (with retry)
         env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          APK="android/app/build/outputs/apk/debug/app-debug.apk"
+          BODY="厚木清南高校通信制 家族共有時間割アプリの最新ビルドです（ビルド #${{ github.run_number }}）。"
+          for i in 1 2 3; do
+            if gh release view latest >/dev/null 2>&1; then
+              gh release edit latest --title "時間割プロ 最新版 (APK)" --notes "$BODY" --latest &&
+              gh release upload latest "$APK" --clobber && exit 0
+            else
+              gh release create latest "$APK" --title "時間割プロ 最新版 (APK)" --notes "$BODY" --latest && exit 0
+            fi
+            echo "アップロード再試行 ($i/3)..."
+            sleep 5
+          done
+          exit 1
