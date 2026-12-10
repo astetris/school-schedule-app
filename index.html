@@ -1657,6 +1657,8 @@
     }
 
     function renderGuestLockBanner() {
+      /* guest-reset-class-label */
+      if (isDefaultGuestStudentId()) { const __c = document.getElementById('dateScheduleClassTag'); if (__c) __c.textContent = '未設定'; }
       const banner = document.getElementById('guestLockBanner');
       if (banner) {
         banner.classList.toggle('hidden', !isDefaultGuestStudentId());
@@ -2026,6 +2028,8 @@ function ensureSubjectMasterIntegrity() {
     }
 
     function isSubjectEnrolledByStudent(subjectName) {
+      /* guest-empty-enrolled */
+      if (typeof isDefaultGuestStudentId === 'function' && isDefaultGuestStudentId()) return false;
       if (appState.isAdmin) return true;
       const masterObj = appState.subjectMaster.find(function(m) { return m.name === subjectName; });
       if (!masterObj) return false;
@@ -2365,6 +2369,8 @@ function ensureSubjectMasterIntegrity() {
 
     /* 講座抽出ロジック */
     function getAvailableSubjectsForPeriod(dSchedule, pObj) {
+      /* guest-empty-avail */
+      if (typeof isDefaultGuestStudentId === 'function' && isDefaultGuestStudentId()) return [];
       if (!pObj.subjects) pObj.subjects = [];
       const excluded = pObj.excludedNames || [];
       const results = [];
@@ -4552,6 +4558,21 @@ function ensureSubjectMasterIntegrity() {
     }
 
     function renderDateSchedules() {
+      /* guest-empty-date-schedules */
+      if (typeof isDefaultGuestStudentId === 'function' && isDefaultGuestStudentId()) {
+        const __clsEl = document.getElementById('dateScheduleClassTag');
+        if (__clsEl) __clsEl.textContent = '未設定';
+        const __listEl = document.getElementById('dateSchedulesContainer');
+        if (__listEl) {
+          __listEl.innerHTML =
+            '<div class="bg-slate-50 dark:bg-slate-800/50 rounded-xl p-8 text-center space-y-2 border border-slate-200 dark:border-slate-800">' +
+              '<div class="text-2xl mb-1">🔒</div>' +
+              '<div class="font-bold text-slate-700 dark:text-slate-200 text-sm">初期データ（00000）のため受講コマは表示されません</div>' +
+              '<p class="text-xs text-slate-400">自分の生徒番号を登録して履修教科を設定すると、対象のスクーリングが表示されます。</p>' +
+            '</div>';
+        }
+        return;
+      }
       const container = document.getElementById('dateSchedulesContainer');
       if (!container) return;
       container.innerHTML = '';
