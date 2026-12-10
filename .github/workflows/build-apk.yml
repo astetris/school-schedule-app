@@ -31,17 +31,6 @@ jobs:
       - name: Setup Gradle Environment
         uses: gradle/actions/setup-gradle@v4
 
-      - name: Restore Fixed Debug Keystore
-        env:
-          KEYSTORE_B64: ${{ secrets.ANDROID_DEBUG_KEYSTORE_B64 }}
-        run: |
-          if [ -z "$KEYSTORE_B64" ]; then
-            echo "ERROR: Secret ANDROID_DEBUG_KEYSTORE_B64 が設定されていません。"
-            exit 1
-          fi
-          mkdir -p ~/.android
-          echo "$KEYSTORE_B64" | base64 -d > ~/.android/debug.keystore
-
       - name: Prepare Web Assets Folder
         run: |
           mkdir -p www
@@ -59,10 +48,40 @@ jobs:
           fi
           npx cap add android
 
-      - name: Bump Android versionCode & versionName
+      - name: Configure Explicit Fixed Signing & Version
+        env:
+          KEYSTORE_B64: ${{ secrets.ANDROID_DEBUG_KEYSTORE_B64 }}
+          RUN_NUM: ${{ github.run_number }}
         run: |
-          sed -i "s/versionCode 1/versionCode ${{ github.run_number }}/g" android/app/build.gradle
-          sed -i "s/versionName \"1.0\"/versionName \"1.1.${{ github.run_number }}\"/g" android/app/build.gradle
+          if [ -z "$KEYSTORE_B64" ]; then
+            echo "ERROR: Secret ANDROID_DEBUG_KEYSTORE_B64 が設定されていません。"
+            exit 1
+          fi
+          echo "$KEYSTORE_B64" | base64 -d > android/app/fixed-debug.keystore
+          VER_CODE=$((100 + RUN_NUM))
+          cat <<EOF >> android/app/build.gradle
+
+          android {
+              defaultConfig {
+                  versionCode ${VER_CODE}
+                  versionName "1.1.${RUN_NUM}"
+              }
+              signingConfigs {
+                  fixedDebug {
+                      storeFile file("fixed-debug.keystore")
+                      storePassword "android"
+                      keyAlias "androiddebugkey"
+                      keyPassword "android"
+                  }
+              }
+              buildTypes {
+                  debug {
+                      signingConfig signingConfigs.fixedDebug
+                  }
+              }
+          }
+          EOF
+          tail -n 25 android/app/build.gradle
 
       - name: Sync Web Assets to Android App
         run: |
@@ -73,6 +92,16 @@ jobs:
           cd android
           chmod +x gradlew
           ./gradlew assembleDebug --no-daemon --no-parallel
+
+      - name: Verify APK Signature Fingerprint
+        run: |
+          APK="android/app/build/outputs/apk/debug/app-debug.apk"
+          APKSIGNER=$(find "${ANDROID_HOME:-$ANDROID_SDK_ROOT}/build-tools" -name apksigner 2>/dev/null | sort -V | tail -n 1)
+          if [ -n "$APKSIGNER" ]; then
+            "$APKSIGNER" verify --print-certs "$APK"
+          else
+            keytool -printcert -jarfile "$APK" || true
+          fi
 
       - name: Publish APK via Atomic Draft Release (with retry)
         env:
