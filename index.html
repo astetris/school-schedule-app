@@ -1722,7 +1722,10 @@
       }
 
       if (groupMasters.length === 0) {
-        appendOptionButton(catName, '教科を指定せずこのまま出席予定にする', hasSelection && (!currentChosen || currentChosen === catName), false);
+        const emptyMsg = document.createElement('div');
+        emptyMsg.className = 'p-3 text-center text-xs font-bold text-slate-400 bg-slate-50 dark:bg-slate-800 rounded-lg';
+        emptyMsg.textContent = 'このグループに登録された科目がありません。下の入力欄から直接入力できます。';
+        listEl.appendChild(emptyMsg);
       }
 
       document.getElementById('categorySubjectPickerModal').classList.remove('hidden');
