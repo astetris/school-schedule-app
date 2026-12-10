@@ -1299,7 +1299,7 @@
   <!-- JavaScript Logics -->
   <script>
     const CURRENT_APP_VERSION = "1.1.2";
-    const DEFAULT_APK_DOWNLOAD_URL = "./app-release.zip";
+    const DEFAULT_APK_DOWNLOAD_URL = "https://github.com/astetris/school-schedule-app/releases/latest/download/app-debug.apk";
 
     const firebaseConfig = {
       apiKey: "AIzaSyDxAnEw5yM4MSO6EmcWnkmVO9a76L1tFTE",
@@ -1689,8 +1689,50 @@
       saveState(false);
     }
 
-    function downloadLatestPack() {
-      window.location.href = appState.apkDownloadUrl || DEFAULT_APK_DOWNLOAD_URL;
+    async function downloadLatestPack() {
+      const repo = (appState.githubRepo || 'astetris/school-schedule-app').trim();
+      const savedUrl = (appState.apkDownloadUrl || '').trim();
+      const isLegacyUrl = !savedUrl || savedUrl === './app-release.zip' || savedUrl.indexOf('/releases/download/latest/') !== -1;
+
+      // 手動で独自URLが設定されている場合はそのまま開く
+      if (!isLegacyUrl && savedUrl.indexOf('/releases/latest/download/') === -1) {
+        window.open(savedUrl, '_blank', 'noopener');
+        return;
+      }
+
+      const fallbackDirectUrl = 'https://github.com/' + repo + '/releases/latest/download/app-debug.apk';
+      const releasesPageUrl = 'https://github.com/' + repo + '/releases';
+
+      try {
+        const res = await fetch('https://api.github.com/repos/' + repo + '/releases/latest', {
+          headers: { 'Accept': 'application/vnd.github+json' }
+        });
+
+        if (res.ok) {
+          const data = await res.json();
+          const apkAsset = (data.assets || []).find(function(a) {
+            return a.name && a.name.toLowerCase().endsWith('.apk');
+          });
+          if (apkAsset && apkAsset.browser_download_url) {
+            window.open(apkAsset.browser_download_url, '_blank', 'noopener');
+            return;
+          }
+          alert('現在最新ビルドの準備中です。少し時間をおいてからもう一度お試しください。');
+          return;
+        }
+
+        if (res.status === 404) {
+          if (confirm('公開中の最新版APKが見つかりませんでした（リポジトリが非公開設定か、まだ公開リリースがありません）。\nGitHubのReleasesページを開きますか？')) {
+            window.open(releasesPageUrl, '_blank', 'noopener');
+          }
+          return;
+        }
+      } catch (e) {
+        console.warn('Release API check skipped:', e);
+      }
+
+      // API制限などの場合のみ最新自動転送URLへフォールバック
+      window.open(fallbackDirectUrl, '_blank', 'noopener');
     }
 
     function saveState(pushToCloud) {
