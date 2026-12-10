@@ -48,6 +48,10 @@ jobs:
           fi
           npx cap add android
 
+      - name: Inject Home Screen Widget (Android Native)
+        run: |
+          python3 android-widget/inject_widget.py
+
       - name: Sync App Version & Configure Fixed Signing
         env:
           KEYSTORE_B64: ${{ secrets.ANDROID_DEBUG_KEYSTORE_B64 }}
