@@ -1276,6 +1276,26 @@
     </div>
   </div>
 
+  <!-- Modal 23: Progress Report Bulk Direct Edit Modal -->
+  <div id="progressReportBulkModal" class="fixed inset-0 bg-slate-900/50 backdrop-blur-sm hidden z-50 flex items-center justify-center p-4">
+    <div class="bg-white dark:bg-slate-900 rounded-xl p-5 max-w-md w-full shadow-xl space-y-4 border dark:border-slate-800 max-h-[85vh] flex flex-col">
+      <h3 class="font-bold text-slate-800 dark:text-slate-100 text-base flex items-center justify-between shrink-0">
+        <span id="progRepBulkTitle" class="flex items-center"><i data-lucide="edit-3" class="w-5 h-5 mr-2 text-sky-600"></i> レポート直接入力</span>
+        <button onclick="closeProgressReportBulkModal()" class="text-slate-400 hover:text-slate-600"><i data-lucide="x" class="w-5 h-5"></i></button>
+      </h3>
+      <input type="hidden" id="progRepBulkSubId">
+      <p class="text-xs text-slate-500 dark:text-slate-400 shrink-0">各回の状態と受付日（例: 12/8）をまとめて書き込み・変更できます。</p>
+      <div id="progRepBulkRows" class="space-y-2 overflow-y-auto pr-1 flex-1 text-xs"></div>
+      <div class="flex justify-between items-center pt-2 border-t dark:border-slate-800 shrink-0">
+        <button type="button" onclick="addProgressReportBulkRow()" class="px-2.5 py-1.5 rounded-lg text-xs font-bold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 border dark:border-slate-700">＋ 枠を追加</button>
+        <div class="flex space-x-2">
+          <button type="button" onclick="closeProgressReportBulkModal()" class="px-3 py-1.5 rounded-lg text-xs bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">キャンセル</button>
+          <button type="button" onclick="saveProgressReportBulkModal()" class="px-4 py-1.5 rounded-lg text-xs font-bold bg-indigo-600 text-white shadow">保存</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <!-- JavaScript Logics -->
   <script>
     const CURRENT_APP_VERSION = "1.1.2";
@@ -4509,6 +4529,8 @@
 
       const card = document.createElement('div');
       card.className = 'border border-slate-400 dark:border-slate-700 rounded-lg overflow-hidden bg-white dark:bg-slate-900 shadow-sm';
+      const manualCount = (row.manualDates || []).length;
+      const autoCount = entries.length - manualCount;
       card.innerHTML =
         '<div class="flex items-center justify-between border-b border-slate-300 dark:border-slate-700 bg-slate-50/80 dark:bg-slate-800/70">' +
           '<div class="flex items-center flex-wrap gap-1.5 px-2.5 py-1.5 flex-1 min-w-0">' +
@@ -4524,6 +4546,14 @@
             '<div class="w-14 sm:w-16 self-stretch flex items-center justify-center border-l border-slate-400 dark:border-slate-600 bg-white dark:bg-slate-900 py-1.5">' +
               remainBadge +
             '</div>' +
+          '</div>' +
+        '</div>' +
+        '<div class="flex items-center justify-between gap-2 px-2.5 py-1.5 border-b border-slate-200 dark:border-slate-800 bg-white/60 dark:bg-slate-900/80">' +
+          '<span class="text-[10px] font-bold text-slate-500 dark:text-slate-400">計 ' + entries.length + '回（自動 ' + autoCount + ' / 手動 ' + manualCount + '）</span>' +
+          '<div class="flex items-center space-x-1.5 shrink-0">' +
+            '<button type="button" onclick="quickRemoveManualAttendance(\'' + row.id + '\')" class="px-2 py-0.5 rounded bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-[11px] font-bold border dark:border-slate-700 active:scale-95 transition">-1</button>' +
+            '<button type="button" onclick="quickAddTodayAttendance(\'' + row.id + '\')" class="px-2 py-0.5 rounded bg-sky-600 hover:bg-sky-700 text-white text-[11px] font-bold shadow active:scale-95 transition">+今日</button>' +
+            '<button type="button" onclick="editManualAttendancePrompt(\'' + row.id + '\')" class="px-2 py-0.5 rounded bg-indigo-50 dark:bg-slate-800 hover:bg-indigo-100 text-indigo-700 dark:text-indigo-300 text-[11px] font-bold border border-indigo-200 dark:border-slate-700 transition">直接入力</button>' +
           '</div>' +
         '</div>' +
         '<div class="overflow-x-auto">' +
@@ -4568,6 +4598,13 @@
 
       const card = document.createElement('div');
       card.className = 'border border-slate-400 dark:border-slate-700 rounded-lg overflow-hidden bg-white dark:bg-slate-900 shadow-sm';
+      let passCnt = 0, pendCnt = 0, reCnt = 0;
+      Object.keys(slots).forEach(function(k) {
+        const st = slots[k] && slots[k].status;
+        if (st === 'passed') passCnt++;
+        else if (st === 'pending') pendCnt++;
+        else if (st === 'resubmit') reCnt++;
+      });
       card.innerHTML =
         '<div class="flex items-center justify-between border-b border-slate-300 dark:border-slate-700 bg-slate-50/80 dark:bg-slate-800/70 px-2.5 py-1.5">' +
           '<span class="font-bold text-xs sm:text-sm text-slate-900 dark:text-slate-100 truncate">' + escapeHtmlProg(row.name) + '</span>' +
@@ -4575,6 +4612,14 @@
             (idx > 0 ? '<button type="button" onclick="moveProgressSubject(\'' + row.id + '\', -1)" class="p-1 text-[10px] text-slate-500 hover:bg-slate-200 dark:hover:bg-slate-700 rounded">▲</button>' : '') +
             (idx < totalRows - 1 ? '<button type="button" onclick="moveProgressSubject(\'' + row.id + '\', 1)" class="p-1 text-[10px] text-slate-500 hover:bg-slate-200 dark:hover:bg-slate-700 rounded">▼</button>' : '') +
             '<button type="button" onclick="openProgressSubjectModal(\'' + row.id + '\')" class="p-1 text-xs text-indigo-600 dark:text-indigo-400 hover:bg-indigo-100 dark:hover:bg-slate-700 rounded" title="科目編集">✏️</button>' +
+          '</div>' +
+        '</div>' +
+        '<div class="flex items-center justify-between gap-2 px-2.5 py-1.5 border-b border-slate-200 dark:border-slate-800 bg-white/60 dark:bg-slate-900/80">' +
+          '<span class="text-[10px] font-bold text-slate-500 dark:text-slate-400">合格 ' + passCnt + ' / 受付 ' + pendCnt + (reCnt > 0 ? ' / 再提出 ' + reCnt : '') + '</span>' +
+          '<div class="flex items-center space-x-1.5 shrink-0">' +
+            '<button type="button" onclick="quickUpdateReportSlot(\'' + row.id + '\', \'pending\')" class="px-2 py-0.5 rounded bg-lime-500 hover:bg-lime-600 text-slate-900 text-[11px] font-bold shadow active:scale-95 transition">+受付</button>' +
+            '<button type="button" onclick="quickUpdateReportSlot(\'' + row.id + '\', \'passed\')" class="px-2 py-0.5 rounded bg-sky-600 hover:bg-sky-700 text-white text-[11px] font-bold shadow active:scale-95 transition">+合格</button>' +
+            '<button type="button" onclick="openProgressReportBulkModal(\'' + row.id + '\')" class="px-2 py-0.5 rounded bg-indigo-50 dark:bg-slate-800 hover:bg-indigo-100 text-indigo-700 dark:text-indigo-300 text-[11px] font-bold border border-indigo-200 dark:border-slate-700 transition">直接入力</button>' +
           '</div>' +
         '</div>' +
         '<div class="overflow-x-auto">' +
@@ -4806,6 +4851,165 @@
       touchProgressTimestamp();
       saveState(true);
       renderProgressAttendanceModalList(row);
+    }
+
+    /* Quick & Direct Input Handlers for Schooling & Reports */
+    function quickAddTodayAttendance(subId) {
+      const row = appState.progressData.subjects.find(function(s) { return s.id === subId; });
+      if (!row) return;
+      if (!Array.isArray(row.manualDates)) row.manualDates = [];
+      row.manualDates.push(formatDateToMD(getTodayStr()));
+      touchProgressTimestamp();
+      saveState(true);
+    }
+
+    function quickRemoveManualAttendance(subId) {
+      const row = appState.progressData.subjects.find(function(s) { return s.id === subId; });
+      if (!row || !Array.isArray(row.manualDates) || row.manualDates.length === 0) {
+        alert('削除できる手動登録の出席日がありません。（緑ドットの自動同期分は時間割側で変更できます）');
+        return;
+      }
+      row.manualDates.pop();
+      touchProgressTimestamp();
+      saveState(true);
+    }
+
+    function editManualAttendancePrompt(subId) {
+      const row = appState.progressData.subjects.find(function(s) { return s.id === subId; });
+      if (!row) return;
+      const currentText = (row.manualDates || []).join(', ');
+      const val = prompt(
+        '「' + row.name + '」の手動出席日をカンマ区切りで入力してください\n（例: 10/11, 10/18, 11/1 ／ 空にすると手動分を全削除）:',
+        currentText
+      );
+      if (val === null) return;
+      row.manualDates = val
+        .split(/[,、\s　]+/)
+        .map(function(s) { return s.trim(); })
+        .filter(Boolean)
+        .map(function(s) { return formatDateToMD(s); });
+      touchProgressTimestamp();
+      saveState(true);
+    }
+
+    function quickUpdateReportSlot(subId, targetStatus) {
+      const row = appState.progressData.subjects.find(function(s) { return s.id === subId; });
+      if (!row) return;
+      if (!row.reportSlots) row.reportSlots = {};
+      const todayMD = formatDateToMD(getTodayStr());
+      const maxCheck = Math.max(parseInt(row.reqReport, 10) || 0, 10);
+
+      let targetIdx = null;
+      if (targetStatus === 'passed') {
+        for (let i = 1; i <= maxCheck; i++) {
+          const sl = row.reportSlots[String(i)];
+          if (sl && (sl.status === 'pending' || sl.status === 'resubmit')) {
+            targetIdx = i;
+            break;
+          }
+        }
+      }
+      if (targetIdx === null) {
+        for (let i = 1; i <= maxCheck; i++) {
+          const sl = row.reportSlots[String(i)];
+          if (!sl || sl.status === 'none') {
+            targetIdx = i;
+            break;
+          }
+        }
+      }
+      if (targetIdx === null) targetIdx = maxCheck + 1;
+
+      const existing = row.reportSlots[String(targetIdx)];
+      row.reportSlots[String(targetIdx)] = {
+        status: targetStatus,
+        date: (existing && existing.date) ? existing.date : todayMD
+      };
+      touchProgressTimestamp();
+      saveState(true);
+    }
+
+    function openProgressReportBulkModal(subId) {
+      const row = appState.progressData.subjects.find(function(s) { return s.id === subId; });
+      if (!row) return;
+      document.getElementById('progRepBulkSubId').value = subId;
+      document.getElementById('progRepBulkTitle').innerHTML = '<i data-lucide="edit-3" class="w-5 h-5 mr-2 text-sky-600"></i> ' + escapeHtmlProg(row.name);
+
+      const container = document.getElementById('progRepBulkRows');
+      container.innerHTML = '';
+
+      const slots = row.reportSlots || {};
+      let maxSlot = Math.max(parseInt(row.reqReport, 10) || 0, 3);
+      Object.keys(slots).forEach(function(k) {
+        const n = parseInt(k, 10);
+        if (!isNaN(n) && n > maxSlot) maxSlot = n;
+      });
+
+      for (let i = 1; i <= maxSlot; i++) {
+        const sl = slots[String(i)] || { status: 'none', date: '' };
+        appendProgressReportBulkRow(i, sl.status || 'none', sl.date || '');
+      }
+
+      document.getElementById('progressReportBulkModal').classList.remove('hidden');
+      lucide.createIcons();
+    }
+
+    function appendProgressReportBulkRow(slotNum, status, dateStr) {
+      const container = document.getElementById('progRepBulkRows');
+      if (!container) return;
+      const div = document.createElement('div');
+      div.className = 'prog-bulk-rep-row flex items-center space-x-2 p-2 rounded-lg border dark:border-slate-700 bg-slate-50 dark:bg-slate-800';
+      div.setAttribute('data-slot-idx', String(slotNum));
+      div.innerHTML =
+        '<span class="font-bold text-slate-700 dark:text-slate-200 w-10 shrink-0">第' + slotNum + '回</span>' +
+        '<select onchange="onBulkReportStatusChange(this)" class="prog-bulk-status border dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-100 rounded p-1.5 font-bold flex-1">' +
+          '<option value="none" ' + (status === 'none' ? 'selected' : '') + '>未提出</option>' +
+          '<option value="pending" ' + (status === 'pending' ? 'selected' : '') + '>受付中（緑）</option>' +
+          '<option value="passed" ' + (status === 'passed' ? 'selected' : '') + '>合格（青）</option>' +
+          '<option value="resubmit" ' + (status === 'resubmit' ? 'selected' : '') + '>再提出（赤）</option>' +
+        '</select>' +
+        '<input type="text" value="' + escapeHtmlProg(dateStr) + '" placeholder="例: 12/8" class="prog-bulk-date w-20 border dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-100 rounded p-1.5 font-bold text-center">';
+      container.appendChild(div);
+    }
+
+    function onBulkReportStatusChange(selectEl) {
+      const rowEl = selectEl.closest('.prog-bulk-rep-row');
+      if (!rowEl) return;
+      const dateInput = rowEl.querySelector('.prog-bulk-date');
+      if (selectEl.value !== 'none' && dateInput && !dateInput.value.trim()) {
+        dateInput.value = formatDateToMD(getTodayStr());
+      }
+    }
+
+    function addProgressReportBulkRow() {
+      const rows = document.querySelectorAll('#progRepBulkRows .prog-bulk-rep-row');
+      appendProgressReportBulkRow(rows.length + 1, 'none', '');
+    }
+
+    function closeProgressReportBulkModal() {
+      document.getElementById('progressReportBulkModal').classList.add('hidden');
+    }
+
+    function saveProgressReportBulkModal() {
+      const subId = document.getElementById('progRepBulkSubId').value;
+      const row = appState.progressData.subjects.find(function(s) { return s.id === subId; });
+      if (!row) return;
+
+      const newSlots = {};
+      const todayMD = formatDateToMD(getTodayStr());
+      document.querySelectorAll('#progRepBulkRows .prog-bulk-rep-row').forEach(function(el) {
+        const idx = el.getAttribute('data-slot-idx');
+        const st = el.querySelector('.prog-bulk-status').value;
+        const dt = el.querySelector('.prog-bulk-date').value.trim();
+        if (st !== 'none') {
+          newSlots[idx] = { status: st, date: dt || todayMD };
+        }
+      });
+
+      row.reportSlots = newSlots;
+      touchProgressTimestamp();
+      closeProgressReportBulkModal();
+      saveState(true);
     }
 
     /* Report Slot Edit Modal */
