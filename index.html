@@ -2216,6 +2216,7 @@ function ensureSubjectMasterIntegrity() {
             deadlines: appState.deadlines,
             notices: appState.notices,
             reports: appState.reports,
+            chatMessages: appState.chatMessages || [],
             updatedAt: firebase.firestore.FieldValue.serverTimestamp()
           }, { merge: true });
         }
@@ -2276,7 +2277,12 @@ function ensureSubjectMasterIntegrity() {
           if (gData.timeTemplates) appState.timeTemplates = gData.timeTemplates;
           if (gData.latestVersion) appState.latestVersion = gData.latestVersion;
           if (gData.apkDownloadUrl) appState.apkDownloadUrl = gData.apkDownloadUrl;
-          if (gData.reports) appState.reports = gData.reports;
+          if (Array.isArray(gData.tabs)) appState.tabs = gData.tabs;
+          if (gData.githubRepo) appState.githubRepo = gData.githubRepo;
+          if (Array.isArray(gData.deadlines)) appState.deadlines = gData.deadlines;
+          if (Array.isArray(gData.notices)) appState.notices = gData.notices;
+          if (Array.isArray(gData.reports)) appState.reports = gData.reports;
+          if (Array.isArray(gData.chatMessages)) appState.chatMessages = gData.chatMessages;
           if (lastSelectedSubjectIds) applySelectedSubjectIdsToSchedules(lastSelectedSubjectIds);
         }
         ensureSubjectMasterIntegrity();
@@ -2497,7 +2503,10 @@ function ensureSubjectMasterIntegrity() {
           if (gData.apkDownloadUrl) appState.apkDownloadUrl = gData.apkDownloadUrl;
           if (gData.deadlines) appState.deadlines = gData.deadlines;
           if (gData.notices) appState.notices = gData.notices;
-          if (gData.reports) appState.reports = gData.reports;
+          if (Array.isArray(gData.tabs)) appState.tabs = gData.tabs;
+          if (gData.githubRepo) appState.githubRepo = gData.githubRepo;
+          if (Array.isArray(gData.reports)) appState.reports = gData.reports;
+          if (Array.isArray(gData.chatMessages)) appState.chatMessages = gData.chatMessages;
         }
 
         // 2. 個人データを取得（書き込みは一切しない）
@@ -2597,6 +2606,7 @@ function ensureSubjectMasterIntegrity() {
             deadlines: appState.deadlines,
             notices: appState.notices,
             reports: appState.reports,
+            chatMessages: appState.chatMessages || [],
             updatedAt: firebase.firestore.FieldValue.serverTimestamp()
           }, { merge: true });
         }
@@ -3136,6 +3146,14 @@ function ensureSubjectMasterIntegrity() {
         });
         input.value = '';
         saveState(true);
+      /* sync-global-chatMessages */
+      if (db && !(typeof isDefaultGuestStudentId === 'function' && isDefaultGuestStudentId())) {
+        db.collection('schedules_v2').doc(GLOBAL_DOC_ID).set({
+          chatMessages: appState.chatMessages || [],
+          updatedAt: firebase.firestore.FieldValue.serverTimestamp()
+        }, { merge: true });
+      }
+
       }
     }
 
@@ -3163,6 +3181,14 @@ function ensureSubjectMasterIntegrity() {
       appState.reports.unshift(newReport);
       document.getElementById('reportContent').value = '';
       saveState(true);
+      /* sync-global-reports */
+      if (db && !(typeof isDefaultGuestStudentId === 'function' && isDefaultGuestStudentId())) {
+        db.collection('schedules_v2').doc(GLOBAL_DOC_ID).set({
+          reports: appState.reports || [],
+          updatedAt: firebase.firestore.FieldValue.serverTimestamp()
+        }, { merge: true });
+      }
+
       alert('運営へのお問い合わせ・報告を送信しました！');
     }
 
