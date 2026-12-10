@@ -1635,15 +1635,22 @@
       document.getElementById('catPickerCatId').value = catId;
 
       const selKey = getCategorySelectionKey(dateStr, periodName, catId);
-      const hasMapSelection = Object.prototype.hasOwnProperty.call(appState.categorySelections, selKey);
+      const hasMapKey = Object.prototype.hasOwnProperty.call(appState.categorySelections, selKey);
+      const mapVal = hasMapKey ? appState.categorySelections[selKey] : undefined;
       const itemUniqueId = 'cat_' + catId + '_' + periodName;
       const existingSub = (pObj && pObj.subjects) ? pObj.subjects.find(function(s) {
         return s.id === itemUniqueId || s.name === catName || s.categoryId === catId;
       }) : null;
-      const hasSelection = hasMapSelection || !!(existingSub && existingSub.selected);
-      const currentChosen = hasMapSelection
-        ? (appState.categorySelections[selKey] || '')
-        : ((existingSub && existingSub.selectedSubjectName) ? existingSub.selectedSubjectName : '');
+
+      let hasSelection = false;
+      let currentChosen = '';
+      if (hasMapKey) {
+        hasSelection = (mapVal !== null && mapVal !== false);
+        currentChosen = (hasSelection && typeof mapVal === 'string') ? mapVal : '';
+      } else {
+        hasSelection = !!(existingSub && existingSub.selected);
+        currentChosen = (existingSub && existingSub.selectedSubjectName) ? existingSub.selectedSubjectName : '';
+      }
 
       const titleEl = document.getElementById('catPickerModalTitle');
       if (titleEl) {
@@ -1792,17 +1799,32 @@
       const dateStr = document.getElementById('catPickerDateStr').value;
       const periodName = document.getElementById('catPickerPeriodName').value;
       const catId = document.getElementById('catPickerCatId').value;
-      const selKey = getCategorySelectionKey(dateStr, periodName, catId);
-
-      delete appState.categorySelections[selKey];
 
       const dObj = appState.dateSchedules.find(function(d) { return d.date === dateStr; });
       const pObj = dObj ? dObj.periods.find(function(p) { return p.period === periodName; }) : null;
       const catObj = appState.categories.find(function(c) { return c.id === catId; });
-      if (pObj && pObj.subjects) {
+      const catName = catObj ? catObj.name : '';
+
+      // Firestoreの merge: true でも確実に解除を上書き反映させるため null を設定
+      const prefix = String(dateStr || '') + '__' + String(periodName || '') + '__';
+      const exactKey = getCategorySelectionKey(dateStr, periodName, catId);
+      appState.categorySelections[exactKey] = null;
+      Object.keys(appState.categorySelections).forEach(function(k) {
+        if (
+          k.indexOf(prefix) === 0 &&
+          (k.indexOf('__' + catId) !== -1 || (catName && k.indexOf('__' + catName) !== -1))
+        ) {
+          appState.categorySelections[k] = null;
+        }
+      });
+
+      if (pObj && Array.isArray(pObj.subjects)) {
         const itemUniqueId = 'cat_' + catId + '_' + periodName;
         pObj.subjects.forEach(function(s) {
-          if (s.id === itemUniqueId || (catObj && s.name === catObj.name) || s.categoryId === catId) {
+          const matchId = (s.id === itemUniqueId) || (catId && s.id && String(s.id).indexOf('cat_' + catId) === 0);
+          const matchCat = catId && s.categoryId === catId;
+          const matchName = catName && (s.name === catName || s.selectedSubjectName === catName);
+          if (matchId || matchCat || matchName) {
             s.selected = false;
             delete s.selectedSubjectName;
           }
@@ -2223,7 +2245,6 @@
       const excluded = pObj.excludedNames || [];
       const results = [];
 
-      // 1. 個別手動登録された科目を抽出
       const manualSubs = pObj.subjects.filter(function(s) {
         return !s.isCategoryGroup &&
                !excluded.includes(s.name) &&
@@ -2231,12 +2252,10 @@
                isSubjectEnrolledByStudent(s.name);
       });
 
-      // 通常スクーリング（isTuesday !== true）で個別科目が登録されている場合は個別科目を最優先
       if (dSchedule && !dSchedule.isTuesday && manualSubs.length > 0) {
         return manualSubs;
       }
 
-      // 2. 火曜スクーリング、または個別科目が未登録の場合は教科グループ枠を計算
       let catIds = pObj.targetCategoryIds ? [...pObj.targetCategoryIds] : [];
       if (pObj.targetCategoryId && !catIds.includes(pObj.targetCategoryId)) {
         catIds.push(pObj.targetCategoryId);
@@ -2246,11 +2265,9 @@
         catIds.forEach(function(catId) {
           const catObj = appState.categories.find(function(c) { return c.id === catId; });
           if (!catObj) return;
-
           if (excluded.includes(catObj.name)) return;
 
           const groupMasters = appState.subjectMaster.filter(function(m) { return m.categoryId === catId; });
-
           const hasEnrolledSubject = groupMasters.some(function(m) {
             return appState.enrolledSubjectMasterIds.includes(m.id);
           });
@@ -2262,11 +2279,23 @@
             });
 
             const selKey = dSchedule ? getCategorySelectionKey(dSchedule.date, pObj.period, catId) : '';
-            const hasMapSelection = selKey && appState.categorySelections && Object.prototype.hasOwnProperty.call(appState.categorySelections, selKey);
-            const chosenSubjectName = hasMapSelection
-              ? (appState.categorySelections[selKey] || '')
-              : ((existingSub && existingSub.selectedSubjectName) ? existingSub.selectedSubjectName : '');
-            const isSelected = hasMapSelection ? true : (existingSub ? !!existingSub.selected : false);
+            const hasMapKey = selKey && appState.categorySelections && Object.prototype.hasOwnProperty.call(appState.categorySelections, selKey);
+            const mapVal = hasMapKey ? appState.categorySelections[selKey] : undefined;
+
+            let isSelected = false;
+            let chosenSubjectName = '';
+            if (hasMapKey) {
+              if (mapVal === null || mapVal === false) {
+                isSelected = false;
+                chosenSubjectName = '';
+              } else {
+                isSelected = true;
+                chosenSubjectName = typeof mapVal === 'string' ? mapVal : '';
+              }
+            } else {
+              isSelected = existingSub ? !!existingSub.selected : false;
+              chosenSubjectName = (existingSub && existingSub.selectedSubjectName) ? existingSub.selectedSubjectName : '';
+            }
 
             const specificRoom = (pObj.categoryRooms && pObj.categoryRooms[catId]) ? pObj.categoryRooms[catId] : (existingSub ? existingSub.room : '場所未定');
 
