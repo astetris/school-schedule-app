@@ -1607,11 +1607,12 @@
         /* =======================================================
        DEFAULT GUEST (00000) LOCK & EMPTY INITIAL DATA ENGINE
        ======================================================= */
-    const DEFAULT_GUEST_STUDENT_ID = '00000';
+    const DEFAULT_GUEST_STUDENT_ID = 'C00000';
 
     function isDefaultGuestStudentId(id) {
-      const v = String(id !== undefined ? id : (appState && appState.studentId !== undefined ? appState.studentId : '')).trim();
-      return !v || v === DEFAULT_GUEST_STUDENT_ID;
+      const raw = String(id !== undefined ? id : (appState && appState.studentId !== undefined ? appState.studentId : '')).trim();
+      const digitsOnly = raw.replace(/^C/i, '');
+      return !digitsOnly || digitsOnly === '00000';
     }
 
     function resetPersonalDataToInitialEmpty() {
@@ -4253,11 +4254,12 @@ function ensureSubjectMasterIntegrity() {
 
     /* Modal Handler: Student ID, Nickname & Class Switcher */
     function editStudentId() {
+      const isGuest = isDefaultGuestStudentId();
       const nicknameInput = document.getElementById('inputUserNickname');
-      if (nicknameInput) nicknameInput.value = appState.nickname || '';
+      if (nicknameInput) nicknameInput.value = isGuest ? '' : (appState.nickname || '');
 
       const digitsInput = document.getElementById('inputStudentNumberDigits');
-      if (digitsInput) digitsInput.value = appState.studentId.replace(/^C/i, '');
+      if (digitsInput) digitsInput.value = isGuest ? '' : appState.studentId.replace(/^C/i, '');
 
       const selectEl = document.getElementById('inputStudentClass');
       if (selectEl) {
@@ -4280,24 +4282,92 @@ function ensureSubjectMasterIntegrity() {
       if (modal) modal.classList.add('hidden');
     }
 
-    function saveStudentIdModal() {
+    async function saveStudentIdModal() {
       const nicknameVal = document.getElementById('inputUserNickname').value.trim();
-      const digits = document.getElementById('inputStudentNumberDigits').value.trim();
+      const rawDigits = document.getElementById('inputStudentNumberDigits').value.trim();
+      const cleanDigits = rawDigits.replace(/^C/i, '').trim();
 
-      appState.nickname = nicknameVal;
-
-      if (digits.length > 0) {
-        const __validatedStudentId = String('C' + digits || '').trim();
-      if (!__validatedStudentId || __validatedStudentId === DEFAULT_GUEST_STUDENT_ID) {
+      if (!cleanDigits || cleanDigits === '00000') {
         alert('生徒番号「00000」や空欄は初期データ用のため登録できません。自分の正しい生徒番号を入力してください。');
         return;
       }
-      appState.studentId = __validatedStudentId;
-        appState.studentClass = document.getElementById('inputStudentClass').value;
+
+      const newStudentId = 'C' + cleanDigits;
+      const newClass = document.getElementById('inputStudentClass').value;
+      const prevStudentId = appState.studentId;
+      const isSwitchingAccount = (prevStudentId !== newStudentId);
+
+      // 同じ生徒番号のままプロフィールだけ変更する場合
+      if (!isSwitchingAccount) {
+        appState.nickname = nicknameVal;
+        appState.studentClass = newClass;
         closeStudentIdModal();
         saveState(true);
-        initFirebaseSync();
+        return;
       }
+
+      // 別の生徒番号へ切り替える場合：先にクラウドを確認し、既存データがあれば復元のみ行う
+      closeStudentIdModal();
+      appState.studentId = newStudentId;
+
+      if (db) {
+        try {
+          const docSnap = await db.collection('schedules_v2').doc(newStudentId).get();
+          if (docSnap.exists) {
+            const uData = docSnap.data() || {};
+            appState.nickname = (uData.nickname !== undefined && uData.nickname !== '')
+              ? uData.nickname
+              : ((nicknameVal && nicknameVal !== '初期データ') ? nicknameVal : '');
+            appState.studentClass = uData.studentClass || newClass || 'C1';
+            appState.enrolledSubjectMasterIds = Array.isArray(uData.enrolledSubjectMasterIds) ? uData.enrolledSubjectMasterIds : [];
+            appState.calendarActiveSubjectNames = Array.isArray(uData.calendarActiveSubjectNames) ? uData.calendarActiveSubjectNames : [];
+            appState.categorySelections = (uData.categorySelections && typeof uData.categorySelections === 'object') ? uData.categorySelections : {};
+            if (uData.progressData && Array.isArray(uData.progressData.subjects)) {
+              const currentSubTab = appState.progressData ? appState.progressData.activeSubTab : 'schooling';
+              appState.progressData = uData.progressData;
+              if (!appState.progressData.activeSubTab) appState.progressData.activeSubTab = currentSubTab || 'schooling';
+            }
+            if (Array.isArray(uData.selectedSubjectIds)) {
+              lastSelectedSubjectIds = uData.selectedSubjectIds;
+              applySelectedSubjectIdsToSchedules(lastSelectedSubjectIds);
+            } else {
+              lastSelectedSubjectIds = [];
+              applySelectedSubjectIdsToSchedules([]);
+            }
+            if (Array.isArray(uData.chatMessages)) {
+              appState.chatMessages = uData.chatMessages;
+            }
+
+            // クラウドへは書き込まずローカル反映＋リアルタイム同期を開始
+            saveState(false);
+            initFirebaseSync();
+            return;
+          }
+        } catch (e) {
+          console.error('生徒データの読み込みに失敗しました:', e);
+          alert('クラウドから生徒データを読み込めませんでした。通信状態やFirestoreルールを確認してください。');
+          saveState(false);
+          initFirebaseSync();
+          return;
+        }
+      }
+
+      // クラウドに未登録の新規生徒番号の場合のみ初期データを作成して保存
+      appState.nickname = (nicknameVal && nicknameVal !== '初期データ') ? nicknameVal : '';
+      appState.studentClass = newClass || 'C1';
+      appState.enrolledSubjectMasterIds = [];
+      appState.calendarActiveSubjectNames = [];
+      appState.categorySelections = {};
+      lastSelectedSubjectIds = [];
+      applySelectedSubjectIdsToSchedules([]);
+      if (typeof initialAppState !== 'undefined' && initialAppState.progressData) {
+        const keepSubTab = (appState.progressData && appState.progressData.activeSubTab) ? appState.progressData.activeSubTab : 'schooling';
+        appState.progressData = JSON.parse(JSON.stringify(initialAppState.progressData));
+        appState.progressData.activeSubTab = keepSubTab;
+      }
+
+      saveState(true);
+      initFirebaseSync();
     }
 
     function changeActiveDateView(dateStr) {
