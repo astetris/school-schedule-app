@@ -29,6 +29,9 @@ for fname in ["MainActivity.java", "WidgetBridgePlugin.java", "TodayWidgetProvid
 res_root = os.path.join("android", "app", "src", "main", "res")
 for sub, fname in [
     ("drawable", "widget_bg.xml"),
+    ("drawable", "widget_badge_bg.xml"),
+    ("drawable", "widget_item_bg.xml"),
+    ("drawable", "widget_accent_bar.xml"),
     ("layout", "widget_today_schedule.xml"),
     ("xml", "today_widget_info.xml"),
 ]:

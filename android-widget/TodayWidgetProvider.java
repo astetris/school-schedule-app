@@ -8,6 +8,7 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.os.Build;
+import android.view.View;
 import android.widget.RemoteViews;
 
 import org.json.JSONArray;
@@ -23,6 +24,8 @@ import java.util.Locale;
 import java.util.TimeZone;
 
 public class TodayWidgetProvider extends AppWidgetProvider {
+
+    private static final int MAX_CARD_SLOTS = 6;
 
     public static void refreshAllWidgets(Context context) {
         AppWidgetManager manager = AppWidgetManager.getInstance(context);
@@ -74,6 +77,29 @@ public class TodayWidgetProvider extends AppWidgetProvider {
     static void updateAppWidget(Context context, AppWidgetManager appWidgetManager, int appWidgetId) {
         RemoteViews views = new RemoteViews(context.getPackageName(), R.layout.widget_today_schedule);
 
+        int[] rowIds = {
+            R.id.widget_row_0, R.id.widget_row_1, R.id.widget_row_2,
+            R.id.widget_row_3, R.id.widget_row_4, R.id.widget_row_5
+        };
+        int[] timeIds = {
+            R.id.widget_row_time_0, R.id.widget_row_time_1, R.id.widget_row_time_2,
+            R.id.widget_row_time_3, R.id.widget_row_time_4, R.id.widget_row_time_5
+        };
+        int[] roomIds = {
+            R.id.widget_row_room_0, R.id.widget_row_room_1, R.id.widget_row_room_2,
+            R.id.widget_row_room_3, R.id.widget_row_room_4, R.id.widget_row_room_5
+        };
+        int[] nameIds = {
+            R.id.widget_row_name_0, R.id.widget_row_name_1, R.id.widget_row_name_2,
+            R.id.widget_row_name_3, R.id.widget_row_name_4, R.id.widget_row_name_5
+        };
+
+        for (int i = 0; i < MAX_CARD_SLOTS; i++) {
+            views.setViewVisibility(rowIds[i], View.GONE);
+        }
+        views.setViewVisibility(R.id.widget_more_text, View.GONE);
+        views.setViewVisibility(R.id.widget_empty_box, View.GONE);
+
         try {
             TimeZone tz = TimeZone.getTimeZone("Asia/Tokyo");
             Calendar now = Calendar.getInstance(tz);
@@ -86,40 +112,90 @@ public class TodayWidgetProvider extends AppWidgetProvider {
             String payloadStr = prefs.getString("payloadJson", "");
             String updatedAt = prefs.getString("updatedAt", "");
 
-            String titleText = "📅 " + todayDisp + " 今日の予定";
+            String titleText = "📅 " + todayDisp + " 予定";
             String badgeText = "0コマ";
             String subtitleText = "時間割プロ";
-            String bodyText = "アプリを一度開くと、今日の予定がここに自動表示されます。";
 
-            if (payloadStr != null && !payloadStr.trim().isEmpty()) {
+            if (payloadStr == null || payloadStr.trim().isEmpty()) {
+                views.setViewVisibility(R.id.widget_empty_box, View.VISIBLE);
+                views.setTextViewText(R.id.widget_empty_title, "データ未同期");
+                views.setTextViewText(R.id.widget_empty_body, "アプリを一度開くと、今日の予定がここに自動表示されます。");
+            } else {
                 JSONObject root = new JSONObject(payloadStr);
                 if (root.has(todayKey)) {
                     JSONObject dayObj = root.getJSONObject(todayKey);
                     String dayTitle = dayObj.optString("title", "スクーリング");
+                    JSONArray items = dayObj.optJSONArray("items");
                     JSONArray lines = dayObj.optJSONArray("lines");
-                    int count = (lines != null) ? lines.length() : 0;
 
+                    int count = (items != null) ? items.length() : ((lines != null) ? lines.length() : 0);
                     badgeText = count + "コマ";
                     subtitleText = dayTitle;
 
                     if (count == 0) {
-                        bodyText = "本日の開講に選択済みの受講予定はありません。";
+                        views.setViewVisibility(R.id.widget_empty_box, View.VISIBLE);
+                        views.setTextViewText(R.id.widget_empty_title, "☕ 本日の受講予定なし");
+                        views.setTextViewText(R.id.widget_empty_body, "本日の開講日に選択済みの授業はありません。");
                     } else {
-                        StringBuilder sb = new StringBuilder();
-                        int limit = Math.min(count, 6);
-                        for (int i = 0; i < limit; i++) {
-                            if (i > 0) sb.append("\n");
-                            sb.append("• ").append(lines.optString(i, ""));
+                        int displayCount = Math.min(count, MAX_CARD_SLOTS);
+                        for (int i = 0; i < displayCount; i++) {
+                            String timeLabel = "";
+                            String roomLabel = "";
+                            String nameLabel = "";
+
+                            if (items != null && i < items.length()) {
+                                JSONObject it = items.optJSONObject(i);
+                                if (it != null) {
+                                    String period = it.optString("period", "").trim();
+                                    String time = it.optString("time", "").trim();
+                                    String name = it.optString("name", "").trim();
+                                    String room = it.optString("room", "").trim();
+
+                                    timeLabel = time.isEmpty() ? period : (period + "  " + time);
+                                    roomLabel = room.isEmpty() ? "" : ("📍 " + room);
+                                    nameLabel = name;
+                                }
+                            } else if (lines != null && i < lines.length()) {
+                                String rawLine = lines.optString(i, "").trim();
+                                String[] roomSplit = rawLine.split(" / ", 2);
+                                String left = roomSplit[0].trim();
+                                if (roomSplit.length > 1) {
+                                    roomLabel = "📍 " + roomSplit[1].trim();
+                                }
+                                String[] parts = left.split(" ", 3);
+                                if (parts.length >= 3) {
+                                    timeLabel = parts[0] + "  " + parts[1];
+                                    nameLabel = parts[2];
+                                } else {
+                                    timeLabel = "受講予定";
+                                    nameLabel = left;
+                                }
+                            }
+
+                            views.setViewVisibility(rowIds[i], View.VISIBLE);
+                            views.setTextViewText(timeIds[i], timeLabel);
+                            views.setTextViewText(nameIds[i], nameLabel);
+                            if (roomLabel.isEmpty()) {
+                                views.setViewVisibility(roomIds[i], View.GONE);
+                            } else {
+                                views.setViewVisibility(roomIds[i], View.VISIBLE);
+                                views.setTextViewText(roomIds[i], roomLabel);
+                            }
                         }
-                        if (count > limit) {
-                            sb.append("\n…ほか ").append(count - limit).append(" 件");
+
+                        if (count > MAX_CARD_SLOTS) {
+                            views.setViewVisibility(R.id.widget_more_text, View.VISIBLE);
+                            views.setTextViewText(
+                                R.id.widget_more_text,
+                                "＋ほか " + (count - MAX_CARD_SLOTS) + " コマ（タップで全件表示）"
+                            );
                         }
-                        bodyText = sb.toString();
                     }
                 } else {
                     badgeText = "開講なし";
                     subtitleText = "本日はスクーリング開講予定なし";
-                    StringBuilder sb = new StringBuilder("☕ 本日はスクーリングの開講予定はありません。");
+                    views.setViewVisibility(R.id.widget_empty_box, View.VISIBLE);
+                    views.setTextViewText(R.id.widget_empty_title, "☕ 本日は開講予定なし");
 
                     List<String> keys = new ArrayList<>();
                     Iterator<String> it = root.keys();
@@ -130,35 +206,57 @@ public class TodayWidgetProvider extends AppWidgetProvider {
                         }
                     }
                     Collections.sort(keys);
+
                     if (!keys.isEmpty()) {
                         String nextKey = keys.get(0);
                         JSONObject nextObj = root.getJSONObject(nextKey);
                         String nextTitle = nextObj.optString("title", "スクーリング");
+                        JSONArray nextItems = nextObj.optJSONArray("items");
                         JSONArray nextLines = nextObj.optJSONArray("lines");
-                        int nextCnt = (nextLines != null) ? nextLines.length() : 0;
-                        sb.append("\n\n▶ 次回: ").append(formatDisplayDate(nextKey))
+                        int nextCnt = (nextItems != null) ? nextItems.length() : ((nextLines != null) ? nextLines.length() : 0);
+
+                        StringBuilder sb = new StringBuilder();
+                        sb.append("▶ 次回: ").append(formatDisplayDate(nextKey))
                           .append(" ").append(nextTitle)
                           .append("（").append(nextCnt).append("コマ）");
-                        int preview = Math.min(nextCnt, 2);
+
+                        int preview = Math.min(nextCnt, 4);
                         for (int i = 0; i < preview; i++) {
-                            sb.append("\n• ").append(nextLines.optString(i, ""));
+                            if (nextItems != null && i < nextItems.length()) {
+                                JSONObject ni = nextItems.optJSONObject(i);
+                                if (ni != null) {
+                                    String p = ni.optString("period", "");
+                                    String n = ni.optString("name", "");
+                                    String r = ni.optString("room", "");
+                                    sb.append("\n• ").append(p).append(" ").append(n);
+                                    if (!r.isEmpty()) sb.append("（").append(r).append("）");
+                                }
+                            } else if (nextLines != null && i < nextLines.length()) {
+                                sb.append("\n• ").append(nextLines.optString(i, ""));
+                            }
                         }
+                        if (nextCnt > preview) {
+                            sb.append("\n…ほか ").append(nextCnt - preview).append(" コマ");
+                        }
+                        views.setTextViewText(R.id.widget_empty_body, sb.toString());
+                    } else {
+                        views.setTextViewText(R.id.widget_empty_body, "今後のスクーリング予定は登録されていません。");
                     }
-                    bodyText = sb.toString();
                 }
             }
 
             views.setTextViewText(R.id.widget_title, titleText);
             views.setTextViewText(R.id.widget_badge, badgeText);
             views.setTextViewText(R.id.widget_subtitle, subtitleText);
-            views.setTextViewText(R.id.widget_body, bodyText);
 
             String footer = (updatedAt != null && !updatedAt.isEmpty())
                 ? ("同期 " + updatedAt + " ・ タップで開く")
                 : "タップして時間割プロを開く";
             views.setTextViewText(R.id.widget_footer, footer);
         } catch (Exception e) {
-            views.setTextViewText(R.id.widget_body, "予定データの読み込みに失敗しました。アプリを開いて同期してください。");
+            views.setViewVisibility(R.id.widget_empty_box, View.VISIBLE);
+            views.setTextViewText(R.id.widget_empty_title, "読み込みエラー");
+            views.setTextViewText(R.id.widget_empty_body, "アプリを開いて同期してください。");
         }
 
         Intent launchIntent = new Intent(context, MainActivity.class);

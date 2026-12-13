@@ -6522,18 +6522,30 @@ function ensureSubjectMasterIntegrity() {
         const payload = {};
         (appState.dateSchedules || []).forEach(function(dSchedule) {
           const lines = [];
+          const items = [];
           (dSchedule.periods || []).forEach(function(p) {
             const availSubs = getAvailableSubjectsForPeriod(dSchedule, p);
             availSubs.filter(function(s) { return s.selected; }).forEach(function(sub) {
-              const title = (sub.isCategoryGroup && sub.selectedSubjectName) ? sub.selectedSubjectName : sub.name;
+              const baseTitle = (sub.isCategoryGroup && sub.selectedSubjectName) ? sub.selectedSubjectName : sub.name;
+              const roundPart = (sub.roundCurrent && sub.roundTotal) ? (' ' + sub.roundCurrent + '/' + sub.roundTotal) : '';
+              const title = baseTitle + roundPart;
               const timePart = p.time ? (' ' + p.time) : '';
-              const roomPart = (sub.room && sub.room !== '場所未定') ? (' / ' + sub.room) : '';
+              const roomVal = (sub.room && sub.room !== '場所未定') ? sub.room : '';
+              const roomPart = roomVal ? (' / ' + roomVal) : '';
+
               lines.push(p.period + timePart + ' ' + title + roomPart);
+              items.push({
+                period: p.period || '',
+                time: p.time || '',
+                name: title || '',
+                room: roomVal
+              });
             });
           });
           payload[dSchedule.date] = {
             title: dSchedule.title || 'スクーリング',
-            lines: lines
+            lines: lines,
+            items: items
           };
         });
 
