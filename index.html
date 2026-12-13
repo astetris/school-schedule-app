@@ -6559,6 +6559,78 @@ function ensureSubjectMasterIntegrity() {
       renderAll();
       initFirebaseSync();
     });
-  </script>
+  
+
+    /* === STARTUP_TODAY_TAB_PATCH_START === */
+    (function() {
+      let startupTodayApplied = false;
+
+      function getTodayTabIndex() {
+        if (typeof appState !== 'undefined' && Array.isArray(appState.tabs)) {
+          const idx = appState.tabs.findIndex(function(t) {
+            const label = String((t && (t.name || t.label || t.title)) || '');
+            const id = String((t && t.id) || '').toLowerCase();
+            return id === 'today' || label.indexOf('今日の予定') !== -1 || label.indexOf('今日の日程') !== -1;
+          });
+          if (idx >= 0) return idx;
+        }
+        return 0;
+      }
+
+      function getTodayTabId() {
+        if (typeof appState !== 'undefined' && Array.isArray(appState.tabs)) {
+          const found = appState.tabs.find(function(t) {
+            const label = String((t && (t.name || t.label || t.title)) || '');
+            const id = String((t && t.id) || '').toLowerCase();
+            return id === 'today' || label.indexOf('今日の予定') !== -1 || label.indexOf('今日の日程') !== -1;
+          });
+          if (found && found.id) return found.id;
+        }
+        return 'today';
+      }
+
+      function openTodayTabOnAppLaunch() {
+        if (startupTodayApplied) return;
+        startupTodayApplied = true;
+        try {
+          if (typeof appState !== 'undefined') {
+            if (typeof getTodayStr === 'function') {
+              appState.activeViewDate = getTodayStr();
+            }
+            if ('activeTab' in appState) {
+              appState.activeTab = getTodayTabId();
+            }
+          }
+
+          let switched = false;
+          if (typeof switchTab === 'function') { switchTab(getTodayTabId()); switched = true; }
+
+          if (!switched) {
+            const btns = Array.from(document.querySelectorAll('button, [role="tab"]'));
+            const todayBtn = btns.find(function(el) {
+              const txt = (el.textContent || '').replace(/\s+/g, '');
+              return txt === '今日の予定' || txt === '今日の日程' || txt.indexOf('今日の予定') !== -1;
+            });
+            if (todayBtn) todayBtn.click();
+          }
+
+          if (typeof renderTodayTab === 'function') {
+            renderTodayTab();
+          }
+        } catch (e) {
+          console.warn('openTodayTabOnAppLaunch skipped:', e);
+        }
+      }
+
+      document.addEventListener('DOMContentLoaded', function() {
+        setTimeout(openTodayTabOnAppLaunch, 0);
+      });
+      window.addEventListener('load', function() {
+        openTodayTabOnAppLaunch();
+      });
+    })();
+    /* === STARTUP_TODAY_TAB_PATCH_END === */
+
+</script>
 </body>
 </html>
