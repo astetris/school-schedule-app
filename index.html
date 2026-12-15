@@ -2766,7 +2766,7 @@ function ensureSubjectMasterIntegrity() {
     }
 
     /* 講座抽出ロジック */
-    function getAvailableSubjectsForPeriod(dSchedule, pObj) {
+    function _origGetAvailableSubjectsForPeriod(dSchedule, pObj) {
       /* guest-empty-avail */
       if (typeof isDefaultGuestStudentId === 'function' && isDefaultGuestStudentId()) return [];
       if (!pObj.subjects) pObj.subjects = [];
@@ -2850,6 +2850,146 @@ function ensureSubjectMasterIntegrity() {
         return canEnrollClass(s.targetClasses, appState.studentClass);
       });
     }
+
+/* === TUESDAY_ENROLLED_GROUP_FILTER_START === */
+    function normCategoryMatchText(str) {
+      return String(str || '')
+        .replace(/[Ａ-Ｚａ-ｚ０-９]/g, function(s) {
+          return String.fromCharCode(s.charCodeAt(0) - 0xFEE0);
+        })
+        .replace(/[\s　]+/g, '')
+        .toLowerCase();
+    }
+
+    function stripCategoryParens(str) {
+      return normCategoryMatchText(String(str || '').replace(/[（(][^）)]*[）)]/g, ''));
+    }
+
+    function isCategoryGroupEnrolledByStudent(sub) {
+      if (!sub || !sub.isCategoryGroup) return true;
+      if (typeof isDefaultGuestStudentId === 'function' && isDefaultGuestStudentId()) {
+        return false;
+      }
+      // すでに選択済みのコマは解除できるよう表示を残す
+      if (sub.selected) return true;
+
+      const allMasters = Array.isArray(appState.subjectMaster) ? appState.subjectMaster : [];
+      const enrolledIds = Array.isArray(appState.enrolledSubjectMasterIds) ? appState.enrolledSubjectMasterIds : [];
+      const enrolledMasters = allMasters.filter(function(m) {
+        return m && enrolledIds.indexOf(m.id) !== -1;
+      });
+      const cats = Array.isArray(appState.categories) ? appState.categories : [];
+
+      const subCid = (sub.categoryId !== undefined && sub.categoryId !== null) ? String(sub.categoryId) : '';
+      const subNameRaw = String(sub.name || '');
+      const subNameNorm = normCategoryMatchText(subNameRaw);
+
+      const catObj = cats.find(function(c) {
+        if (!c) return false;
+        if (subCid && c.id !== undefined && String(c.id) === subCid) return true;
+        if (subNameNorm && c.name && normCategoryMatchText(c.name) === subNameNorm) return true;
+        return false;
+      }) || null;
+
+      function getMasterCatName(m) {
+        if (!m) return '';
+        if (m.categoryName) return String(m.categoryName);
+        if (m.categoryId !== undefined && m.categoryId !== null) {
+          const found = cats.find(function(c) { return c && String(c.id) === String(m.categoryId); });
+          if (found && found.name) return String(found.name);
+        }
+        if (m.category !== undefined && m.category !== null) {
+          const found = cats.find(function(c) {
+            return c && (String(c.id) === String(m.category) || normCategoryMatchText(c.name) === normCategoryMatchText(m.category));
+          });
+          if (found && found.name) return String(found.name);
+          return String(m.category);
+        }
+        if (m.group) return String(m.group);
+        return '';
+      }
+
+      function matchesCategoryDirect(m) {
+        if (!m) return false;
+        const targetIds = [];
+        if (subCid) targetIds.push(subCid);
+        if (catObj && catObj.id !== undefined && catObj.id !== null) targetIds.push(String(catObj.id));
+
+        const mCid = (m.categoryId !== undefined && m.categoryId !== null) ? String(m.categoryId) : '';
+        const mCat = (m.category !== undefined && m.category !== null) ? String(m.category) : '';
+        if (mCid && targetIds.indexOf(mCid) !== -1) return true;
+        if (mCat && targetIds.indexOf(mCat) !== -1) return true;
+        if (Array.isArray(m.categoryIds) && m.categoryIds.some(function(id) { return targetIds.indexOf(String(id)) !== -1; })) {
+          return true;
+        }
+
+        if (catObj && Array.isArray(catObj.subjectIds) && catObj.subjectIds.indexOf(m.id) !== -1) return true;
+        if (catObj && Array.isArray(catObj.subjects)) {
+          const hit = catObj.subjects.some(function(x) {
+            if (typeof x === 'string') return x === m.id || normCategoryMatchText(x) === normCategoryMatchText(m.name);
+            if (x && typeof x === 'object') return x.id === m.id || normCategoryMatchText(x.name) === normCategoryMatchText(m.name);
+            return false;
+          });
+          if (hit) return true;
+        }
+
+        const targetNames = [];
+        if (subNameNorm) targetNames.push(subNameNorm);
+        if (catObj && catObj.name) targetNames.push(normCategoryMatchText(catObj.name));
+
+        const mCatNameNorm = normCategoryMatchText(getMasterCatName(m));
+        if (mCatNameNorm && targetNames.indexOf(mCatNameNorm) !== -1) return true;
+        return false;
+      }
+
+      // comTime は特活(SHR)用。マスタに個別科目が無い場合は表示を維持し、ある場合は履修チェックに従う
+      if (subNameNorm === 'comtime' || normCategoryMatchText(subCid) === 'comtime') {
+        const hasComTimeInMaster = allMasters.some(function(m) {
+          return matchesCategoryDirect(m) || normCategoryMatchText(m && m.name) === 'comtime';
+        });
+        if (!hasComTimeInMaster) return true;
+      }
+
+      if (enrolledMasters.length === 0) return false;
+
+      // 1. マスタ上にこのカテゴリへ直接ひもづく科目が存在する場合は厳密一致で判定
+      if (allMasters.some(matchesCategoryDirect)) {
+        return enrolledMasters.some(matchesCategoryDirect);
+      }
+
+      // 2. 「保健体育（課題）」「体育（実技）」など括弧付きで細分化されたグループ向けのフォールバック判定
+      const baseName = stripCategoryParens(subNameRaw);
+      if (subNameNorm.indexOf('体育') !== -1 && subNameNorm.indexOf('実技') !== -1) {
+        return enrolledMasters.some(function(m) {
+          return normCategoryMatchText(m.name).indexOf('体育') !== -1;
+        });
+      }
+      if (subNameNorm.indexOf('保健体育') !== -1) {
+        return enrolledMasters.some(function(m) {
+          const mn = normCategoryMatchText(m.name);
+          const mc = stripCategoryParens(getMasterCatName(m));
+          return mc.indexOf('保健体育') !== -1 || mn.indexOf('保健') !== -1 || mn.indexOf('体育') !== -1;
+        });
+      }
+
+      return enrolledMasters.some(function(m) {
+        const mc = stripCategoryParens(getMasterCatName(m));
+        const mn = normCategoryMatchText(m.name);
+        return (baseName && mc === baseName) || (subNameNorm && mn === subNameNorm);
+      });
+    }
+
+    function getAvailableSubjectsForPeriod(dSchedule, p) {
+      const list = _origGetAvailableSubjectsForPeriod(dSchedule, p);
+      if (!Array.isArray(list)) return [];
+      return list.filter(function(sub) {
+        if (sub && sub.isCategoryGroup) {
+          return isCategoryGroupEnrolledByStudent(sub);
+        }
+        return true;
+      });
+    }
+    /* === TUESDAY_ENROLLED_GROUP_FILTER_END === */
 
     /* コマ内科目の並び替え関数 */
     function moveSubjectInPeriod(dateStr, periodName, subId, direction) {
