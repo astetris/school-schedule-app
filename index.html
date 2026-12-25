@@ -160,6 +160,7 @@
           <i data-lucide="log-out" class="w-3.5 h-3.5 mr-1"></i>
           <span>運営終了</span>
         </button>
+          <button type="button" onclick="openExamPresetModal()" class="bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold px-3 py-1.5 rounded-lg shadow-sm flex items-center active:scale-95 transition"><i data-lucide="clock" class="w-3.5 h-3.5 mr-1"></i>試験校時プリセット</button>
 
       </div>
     </div>
@@ -452,17 +453,31 @@
       <!-- Section 4: Exams & Deadlines Tab -->
       <section id="content-exam" class="tab-content shrink-0 w-full p-4 space-y-4">
         <div class="max-w-4xl mx-auto space-y-4">
-          <div class="bg-white dark:bg-slate-900 rounded-xl p-4 shadow-sm border border-slate-200 dark:border-slate-800">
-            <div class="flex justify-between items-center mb-3">
-              <h2 class="font-bold text-slate-800 dark:text-slate-100 flex items-center">
-                <i data-lucide="clock" class="w-5 h-5 mr-2 text-rose-500"></i> 試験日・レポート締切一覧
-              </h2>
-              <button onclick="openDeadlineModal()" class="admin-only hidden bg-rose-600 text-white px-3 py-1.5 rounded-lg text-xs font-bold flex items-center hover:bg-rose-700 shadow">
-                <i data-lucide="plus" class="w-4 h-4 mr-1"></i> 締切・試験日追加
-              </button>
+          <!-- === EXAM_ONLY_TAB_CARD_START === -->
+          <div id="myExamTabCard" class="bg-white dark:bg-slate-900 rounded-2xl p-4 sm:p-5 shadow-sm border border-slate-200 dark:border-slate-800 space-y-4">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div class="space-y-0.5">
+                <h2 class="font-bold text-slate-800 dark:text-slate-100 text-base flex items-center">
+                  <i data-lucide="file-clock" class="w-4 h-4 mr-1.5 text-rose-500"></i>
+                  <span>試験日程（40分間）</span>
+                </h2>
+                <p class="text-[11px] text-slate-500 dark:text-slate-400">
+                  今年度に履修している教科から、自分の試験日程を登録・管理できます
+                </p>
+              </div>
+              <div class="flex items-center gap-2">
+                <button type="button" onclick="openMyExamModal()" class="bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold px-3.5 py-2 rounded-xl shadow-sm flex items-center active:scale-95 transition">
+                  <i data-lucide="plus" class="w-4 h-4 mr-1"></i>試験を登録
+                </button>
+              </div>
             </div>
-            <div id="deadlinesList" class="space-y-2"></div>
+
+            <div id="myExamPresetHint" class="hidden text-[11px] px-3 py-2 rounded-xl bg-amber-50 dark:bg-amber-950/60 border border-amber-200 dark:border-amber-800 text-amber-800 dark:text-amber-200 font-semibold"></div>
+
+            <div id="myExamScheduleList" class="space-y-3"></div>
+            <div id="deadlinesList" class="hidden"></div>
           </div>
+          <!-- === EXAM_ONLY_TAB_CARD_END === -->
         </div>
       </section>
 
@@ -1017,7 +1032,7 @@
   <!-- Modal 14: Add Deadline Item Modal -->
   <div id="addDeadlineModal" class="fixed inset-0 bg-slate-900/50 backdrop-blur-sm hidden z-50 flex items-center justify-center p-4">
     <div class="bg-white dark:bg-slate-900 rounded-xl p-5 max-w-sm w-full shadow-xl space-y-4 border dark:border-slate-800">
-      <h3 class="font-bold text-slate-800 dark:text-slate-100 text-base">締切・試験日の追加</h3>
+      <h3 class="font-bold text-slate-800 dark:text-slate-100 text-base">試験日の追加</h3>
       <div class="space-y-3 text-xs">
         <div>
           <label class="block font-bold text-slate-700 dark:text-slate-300 mb-1">タイトル</label>
@@ -1445,6 +1460,133 @@
     </div>
   </div>
 
+  <!-- === EXAM_MODALS_START === -->
+  <!-- Modal 27: Student Exam Schedule Modal (40 min, Enrolled Subjects Only) -->
+  <div id="myExamModal" style="z-index: 66;" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm hidden flex items-center justify-center p-4">
+    <div class="bg-white dark:bg-slate-900 rounded-2xl p-5 max-w-md w-full shadow-2xl space-y-4 border border-slate-200 dark:border-slate-700 max-h-[90vh] overflow-y-auto">
+      <div class="flex items-start justify-between gap-2">
+        <div>
+          <h3 id="myExamModalTitle" class="font-bold text-slate-800 dark:text-slate-100 text-base">試験日程の登録</h3>
+          <p class="text-[11px] text-slate-500 dark:text-slate-400">試験時間はすべて 40分間 で自動計算されます</p>
+        </div>
+        <button type="button" onclick="closeMyExamModal()" class="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 p-1 rounded-lg" aria-label="閉じる">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <input type="hidden" id="inputMyExamId" value="">
+
+      <div class="space-y-3">
+        <div>
+          <label class="block text-xs font-bold text-slate-600 dark:text-slate-300 mb-1">試験日</label>
+          <input type="date" id="inputMyExamDate" class="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-800 dark:text-slate-100 px-3 py-2 text-sm font-semibold">
+        </div>
+
+        <div>
+          <label class="block text-xs font-bold text-slate-600 dark:text-slate-300 mb-1">校時・時間（40分間）</label>
+          <select id="inputMyExamPreset" onchange="onMyExamPresetChange()" class="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-800 dark:text-slate-100 px-3 py-2 text-sm font-semibold"></select>
+        </div>
+
+        <div id="myExamManualTimeWrap" class="hidden grid grid-cols-2 gap-2">
+          <div>
+            <label class="block text-[11px] font-bold text-slate-500 dark:text-slate-400 mb-1">校時名（任意）</label>
+            <input type="text" id="inputMyExamManualPeriod" oninput="updateMyExamTimePreview()" placeholder="例: 1校時" class="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-800 dark:text-slate-100 px-3 py-2 text-sm">
+          </div>
+          <div>
+            <label class="block text-[11px] font-bold text-slate-500 dark:text-slate-400 mb-1">開始時刻（＋40分）</label>
+            <input type="time" id="inputMyExamManualStart" oninput="updateMyExamTimePreview()" value="09:30" class="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-800 dark:text-slate-100 px-3 py-2 text-sm font-mono">
+          </div>
+        </div>
+
+        <div id="myExamTimePreview" class="text-xs font-bold px-3 py-2 rounded-xl bg-rose-50 dark:bg-rose-950/50 border border-rose-200 dark:border-rose-800 text-rose-700 dark:text-rose-200">
+          ⏱️ 時間帯: --:-- 〜 --:--（40分間）
+        </div>
+
+        <div>
+          <label class="block text-xs font-bold text-slate-600 dark:text-slate-300 mb-1">試験教科（履修中の教科のみ）</label>
+          <select id="inputMyExamSubject" class="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-800 dark:text-slate-100 px-3 py-2 text-sm font-semibold"></select>
+          <div id="myExamNoEnrolledNotice" class="hidden mt-2 p-2.5 rounded-xl bg-amber-50 dark:bg-amber-950/60 border border-amber-200 dark:border-amber-800 text-[11px] text-amber-800 dark:text-amber-200 space-y-1.5">
+            <div class="font-bold">履修教科が未設定のため教科を選べません。</div>
+            <button type="button" onclick="openEnrolledSettingsFromExamModal()" class="bg-amber-500 hover:bg-amber-600 text-slate-950 font-bold px-2.5 py-1 rounded-lg text-[11px]">
+              履修教科設定を開く
+            </button>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-2">
+          <div>
+            <label class="block text-xs font-bold text-slate-600 dark:text-slate-300 mb-1">教室（任意）</label>
+            <input type="text" id="inputMyExamRoom" placeholder="例: S22" class="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-800 dark:text-slate-100 px-3 py-2 text-sm">
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-600 dark:text-slate-300 mb-1">メモ（任意）</label>
+            <input type="text" id="inputMyExamMemo" placeholder="例: 電卓可" class="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-800 dark:text-slate-100 px-3 py-2 text-sm">
+          </div>
+        </div>
+      </div>
+
+      <div class="flex justify-end space-x-2 pt-2 border-t border-slate-200 dark:border-slate-800">
+        <button type="button" onclick="closeMyExamModal()" class="px-4 py-2 rounded-xl text-xs font-bold bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700">
+          キャンセル
+        </button>
+        <button type="button" id="btnSaveMyExam" onclick="saveMyExamFromModal()" class="px-4 py-2 rounded-xl text-xs font-bold bg-rose-600 hover:bg-rose-700 text-white shadow active:scale-95 transition">
+          登録する
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal 28: Admin Exam Time Presets Modal (Period + 40min Time Only, No Subjects) -->
+  <div id="examPresetModal" style="z-index: 67;" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm hidden flex items-center justify-center p-4">
+    <div class="bg-white dark:bg-slate-900 rounded-2xl p-5 max-w-md w-full shadow-2xl space-y-4 border border-slate-200 dark:border-slate-700 max-h-[90vh] overflow-y-auto">
+      <div class="flex items-start justify-between gap-2">
+        <div>
+          <h3 class="font-bold text-slate-800 dark:text-slate-100 text-base flex items-center">
+            <i data-lucide="clock" class="w-4 h-4 mr-1.5 text-rose-500"></i>
+            <span>試験 校時プリセット設定（管理者）</span>
+          </h3>
+          <p class="text-[11px] text-slate-500 dark:text-slate-400">校時と開始時刻（自動で40分間）を共通プリセットとして保存します。教科は保存しません。</p>
+        </div>
+        <button type="button" onclick="closeExamPresetModal()" class="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 p-1 rounded-lg" aria-label="閉じる">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <div class="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 space-y-2.5">
+        <div class="grid grid-cols-2 gap-2">
+          <div>
+            <label class="block text-[11px] font-bold text-slate-600 dark:text-slate-300 mb-1">校時名</label>
+            <input type="text" id="inputExamPresetPeriod" placeholder="例: 1校時" class="w-full rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-100 px-2.5 py-1.5 text-sm font-semibold">
+          </div>
+          <div>
+            <label class="block text-[11px] font-bold text-slate-600 dark:text-slate-300 mb-1">開始時刻</label>
+            <input type="time" id="inputExamPresetStart" value="09:30" oninput="updateExamPresetPreview()" class="w-full rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-100 px-2.5 py-1.5 text-sm font-mono">
+          </div>
+        </div>
+        <div class="flex items-center justify-between gap-2">
+          <div id="examPresetDurationPreview" class="text-xs font-bold text-rose-600 dark:text-rose-300">
+            09:30 〜 10:10（40分間）
+          </div>
+          <button type="button" onclick="addExamTimePreset()" class="bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold px-3.5 py-1.5 rounded-lg shadow-sm active:scale-95 transition">
+            ＋ プリセット追加
+          </button>
+        </div>
+      </div>
+
+      <div class="space-y-1.5">
+        <div class="text-xs font-bold text-slate-600 dark:text-slate-300">登録済みの試験校時プリセット</div>
+        <div id="examPresetList" class="space-y-2 max-h-60 overflow-y-auto"></div>
+      </div>
+
+      <div class="flex justify-end pt-2 border-t border-slate-200 dark:border-slate-800">
+        <button type="button" onclick="closeExamPresetModal()" class="px-4 py-2 rounded-xl text-xs font-bold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-200 dark:hover:bg-slate-700">
+          完了して閉じる
+        </button>
+      </div>
+    </div>
+  </div>
+  <!-- === EXAM_MODALS_END === -->
+
   <!-- JavaScript Logics -->
   <script>
     const CURRENT_APP_VERSION = "1.1.2";
@@ -1558,7 +1700,7 @@
       { id: 'subjectCalendar', name: 'カレンダー', icon: 'calendar-days', visible: true },
       { id: 'progress', name: '単位・進捗', icon: 'clipboard-check', visible: true },
       { id: 'dateSchedule', name: '日付別スクーリング', icon: 'book-open', visible: true },
-      { id: 'exam', name: '試験・締切', icon: 'clock', visible: true },
+      { id: 'exam', name: '試験', icon: 'clock', visible: true },
       { id: 'notice', name: '掲示板', icon: 'megaphone', visible: true },
       { id: 'chat', name: 'チャット', icon: 'message-square', visible: true },
       { id: 'report', name: '運営へ報告', icon: 'send', visible: true }
@@ -1693,6 +1835,7 @@
       appState.enrolledSubjectMasterIds = [];
       appState.calendarActiveSubjectNames = [];
       appState.categorySelections = {};
+      appState.examSchedules = [];
       lastSelectedSubjectIds = [];
 
       if (Array.isArray(appState.dateSchedules)) {
@@ -1736,6 +1879,16 @@
     }
 
 function ensureSubjectMasterIntegrity() {
+      if (!Array.isArray(appState.examTimePresets)) appState.examTimePresets = [];
+      if (!Array.isArray(appState.examSchedules)) appState.examSchedules = [];
+      if (Array.isArray(appState.tabs)) {
+        appState.tabs.forEach(function(t) {
+          if (!t) return;
+          if (t.name && String(t.name).indexOf('締切') !== -1) t.name = '試験';
+          if (t.label && String(t.label).indexOf('締切') !== -1) t.label = '試験';
+          if (t.title && String(t.title).indexOf('締切') !== -1) t.title = '試験';
+        });
+      }
       if (!appState.subjectMaster) appState.subjectMaster = [];
       if (!appState.tabs || !Array.isArray(appState.tabs)) {
         appState.tabs = JSON.parse(JSON.stringify(defaultNavTabs));
@@ -2210,6 +2363,7 @@ function ensureSubjectMasterIntegrity() {
             dateSchedules: appState.dateSchedules,
             subjectMaster: appState.subjectMaster,
             timeTemplates: appState.timeTemplates,
+            examTimePresets: appState.examTimePresets || [],
             latestVersion: appState.latestVersion,
             apkDownloadUrl: appState.apkDownloadUrl,
             githubRepo: appState.githubRepo,
@@ -2241,6 +2395,7 @@ function ensureSubjectMasterIntegrity() {
             selectedSubjectIds: selectedSubjectIds,
             progressData: appState.progressData,
             categorySelections: appState.categorySelections || {},
+            examSchedules: appState.examSchedules || [],
             chatMessages: appState.chatMessages,
             updatedAt: firebase.firestore.FieldValue.serverTimestamp()
           }, { merge: true });
@@ -2280,6 +2435,7 @@ function ensureSubjectMasterIntegrity() {
           if (Array.isArray(gData.tabs)) appState.tabs = gData.tabs;
           if (gData.githubRepo) appState.githubRepo = gData.githubRepo;
           if (Array.isArray(gData.deadlines)) appState.deadlines = gData.deadlines;
+          if (Array.isArray(gData.examTimePresets)) appState.examTimePresets = gData.examTimePresets;
           if (Array.isArray(gData.notices)) appState.notices = gData.notices;
           if (Array.isArray(gData.reports)) appState.reports = gData.reports;
           if (Array.isArray(gData.chatMessages)) appState.chatMessages = gData.chatMessages;
@@ -2300,6 +2456,7 @@ function ensureSubjectMasterIntegrity() {
             if (uData.enrolledSubjectMasterIds) appState.enrolledSubjectMasterIds = uData.enrolledSubjectMasterIds;
             if (uData.calendarActiveSubjectNames) appState.calendarActiveSubjectNames = uData.calendarActiveSubjectNames;
             if (uData.categorySelections && typeof uData.categorySelections === 'object') appState.categorySelections = uData.categorySelections;
+            if (Array.isArray(uData.examSchedules)) appState.examSchedules = uData.examSchedules;
             if (uData.progressData && Array.isArray(uData.progressData.subjects)) {
               const currentSubTab = appState.progressData ? appState.progressData.activeSubTab : 'schooling';
               appState.progressData = uData.progressData;
@@ -2499,6 +2656,7 @@ function ensureSubjectMasterIntegrity() {
           if (gData.dateSchedules) appState.dateSchedules = gData.dateSchedules;
           if (gData.subjectMaster) appState.subjectMaster = gData.subjectMaster;
           if (gData.timeTemplates) appState.timeTemplates = gData.timeTemplates;
+          if (Array.isArray(gData.examTimePresets)) appState.examTimePresets = gData.examTimePresets;
           if (gData.latestVersion) appState.latestVersion = gData.latestVersion;
           if (gData.apkDownloadUrl) appState.apkDownloadUrl = gData.apkDownloadUrl;
           if (gData.deadlines) appState.deadlines = gData.deadlines;
@@ -2522,6 +2680,7 @@ function ensureSubjectMasterIntegrity() {
         appState.enrolledSubjectMasterIds = Array.isArray(uData.enrolledSubjectMasterIds) ? uData.enrolledSubjectMasterIds : [];
         appState.calendarActiveSubjectNames = Array.isArray(uData.calendarActiveSubjectNames) ? uData.calendarActiveSubjectNames : [];
         appState.categorySelections = (uData.categorySelections && typeof uData.categorySelections === 'object') ? uData.categorySelections : {};
+        appState.examSchedules = Array.isArray(uData.examSchedules) ? uData.examSchedules : [];
 
         if (uData.progressData && Array.isArray(uData.progressData.subjects)) {
           const currentSubTab = appState.progressData ? appState.progressData.activeSubTab : 'schooling';
@@ -2600,6 +2759,7 @@ function ensureSubjectMasterIntegrity() {
             dateSchedules: appState.dateSchedules,
             subjectMaster: appState.subjectMaster,
             timeTemplates: appState.timeTemplates,
+            examTimePresets: appState.examTimePresets || [],
             latestVersion: appState.latestVersion,
             apkDownloadUrl: appState.apkDownloadUrl,
             githubRepo: appState.githubRepo,
@@ -2630,6 +2790,7 @@ function ensureSubjectMasterIntegrity() {
           selectedSubjectIds: selectedSubjectIds,
           progressData: appState.progressData,
           categorySelections: appState.categorySelections || {},
+            examSchedules: appState.examSchedules || [],
           chatMessages: appState.chatMessages || [],
           updatedAt: firebase.firestore.FieldValue.serverTimestamp()
         }, { merge: true });
@@ -4882,6 +5043,7 @@ function ensureSubjectMasterIntegrity() {
             appState.enrolledSubjectMasterIds = Array.isArray(uData.enrolledSubjectMasterIds) ? uData.enrolledSubjectMasterIds : [];
             appState.calendarActiveSubjectNames = Array.isArray(uData.calendarActiveSubjectNames) ? uData.calendarActiveSubjectNames : [];
             appState.categorySelections = (uData.categorySelections && typeof uData.categorySelections === 'object') ? uData.categorySelections : {};
+            appState.examSchedules = Array.isArray(uData.examSchedules) ? uData.examSchedules : [];
             if (uData.progressData && Array.isArray(uData.progressData.subjects)) {
               const currentSubTab = appState.progressData ? appState.progressData.activeSubTab : 'schooling';
               appState.progressData = uData.progressData;
@@ -4918,6 +5080,7 @@ function ensureSubjectMasterIntegrity() {
       appState.enrolledSubjectMasterIds = [];
       appState.calendarActiveSubjectNames = [];
       appState.categorySelections = {};
+      appState.examSchedules = [];
       lastSelectedSubjectIds = [];
       applySelectedSubjectIdsToSchedules([]);
       if (typeof initialAppState !== 'undefined' && initialAppState.progressData) {
@@ -4997,6 +5160,7 @@ function ensureSubjectMasterIntegrity() {
       renderChat();
       renderReportsList();
       renderProgressTab();
+      if (typeof renderMyExamsTab === 'function') renderMyExamsTab();
       renderGuestLockBanner();
       syncTodayWidgetData();
       checkAppVersionUpdate();
@@ -5285,6 +5449,7 @@ function ensureSubjectMasterIntegrity() {
     }
 
     function renderDeadlines() {
+      if (typeof renderMyExamsTab === 'function') { renderMyExamsTab(); return; }
       const container = document.getElementById('deadlinesList');
       if (!container) return;
 
@@ -6782,6 +6947,528 @@ function ensureSubjectMasterIntegrity() {
       });
     })();
     /* === STARTUP_TODAY_TAB_PATCH_END === */
+
+
+
+    /* === EXAM_ONLY_SYSTEM_START === */
+    const EXAM_DURATION_MINUTES = 40;
+
+    function escapeExamHtml(str) {
+      return String(str || '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    function calcExamEndTime(startTimeStr) {
+      const m = String(startTimeStr || '').trim().match(/^(\d{1,2}):(\d{2})$/);
+      if (!m) return '';
+      const total = parseInt(m[1], 10) * 60 + parseInt(m[2], 10) + EXAM_DURATION_MINUTES;
+      const hh = String(Math.floor(total / 60) % 24).padStart(2, '0');
+      const mm = String(total % 60).padStart(2, '0');
+      return hh + ':' + mm;
+    }
+
+    function formatExamDateWithDow(isoDate) {
+      try {
+        const parts = String(isoDate || '').split('-');
+        if (parts.length !== 3) return isoDate || '';
+        const d = new Date(parseInt(parts[0], 10), parseInt(parts[1], 10) - 1, parseInt(parts[2], 10));
+        const dows = ['日', '月', '火', '水', '木', '金', '土'];
+        return parseInt(parts[0], 10) + '/' + parseInt(parts[1], 10) + '/' + parseInt(parts[2], 10) + ' (' + dows[d.getDay()] + ')';
+      } catch (e) {
+        return isoDate || '';
+      }
+    }
+
+    function getExamCountdownBadge(isoDate) {
+      try {
+        const todayStr = (typeof getTodayStr === 'function') ? getTodayStr() : new Date().toISOString().slice(0, 10);
+        const t = new Date(todayStr + 'T00:00:00');
+        const target = new Date(isoDate + 'T00:00:00');
+        const diff = Math.round((target.getTime() - t.getTime()) / 86400000);
+        if (diff === 0) return { text: '本日', cls: 'bg-rose-600 text-white' };
+        if (diff > 0) return { text: 'あと ' + diff + '日', cls: 'bg-indigo-100 dark:bg-indigo-950 text-indigo-700 dark:text-indigo-300' };
+        return { text: '終了', cls: 'bg-slate-200 dark:bg-slate-800 text-slate-500 dark:text-slate-400' };
+      } catch (e) {
+        return { text: '', cls: '' };
+      }
+    }
+
+    function getEnrolledSubjectOptionsForExam() {
+      const enrolledIds = Array.isArray(appState.enrolledSubjectMasterIds) ? appState.enrolledSubjectMasterIds : [];
+      const masters = Array.isArray(appState.subjectMaster) ? appState.subjectMaster : [];
+      return masters.filter(function(m) {
+        return m && enrolledIds.indexOf(m.id) !== -1;
+      });
+    }
+
+    function openEnrolledSettingsFromExamModal() {
+      closeMyExamModal();
+      if (typeof openEnrolledSubjectsModal === 'function') { openEnrolledSubjectsModal(); return; }
+      alert('右上の「履修教科設定」ボタンから履修教科を選択してください。');
+    }
+
+    /* ---------- 試験タブ描画（各自の試験一覧） ---------- */
+    function renderMyExamsTab() {
+      const listEl = document.getElementById('myExamScheduleList');
+      const hintEl = document.getElementById('myExamPresetHint');
+      if (!listEl) return;
+
+      const isGuest = (typeof isDefaultGuestStudentId === 'function') && isDefaultGuestStudentId();
+      const presets = Array.isArray(appState.examTimePresets) ? appState.examTimePresets : [];
+      const enrolled = getEnrolledSubjectOptionsForExam();
+
+      if (hintEl) {
+        if (!isGuest && presets.length === 0) {
+          hintEl.classList.remove('hidden');
+          hintEl.textContent = appState.isAdmin
+            ? '💡 まだ試験の校時プリセットが未登録です。管理者パネルの「試験校時プリセット」から 1校時〜 の時間（40分）を登録できます。'
+            : 'ℹ️ 校時プリセットは管理者が登録すると選べるようになります（現在は開始時刻の直接指定で40分間登録できます）。';
+        } else {
+          hintEl.classList.add('hidden');
+          hintEl.textContent = '';
+        }
+      }
+
+      if (isGuest) {
+        listEl.innerHTML =
+          '<div class="bg-slate-50 dark:bg-slate-800/50 rounded-xl p-8 text-center space-y-2 border border-slate-200 dark:border-slate-800">' +
+            '<div class="text-2xl">🔒</div>' +
+            '<div class="font-bold text-slate-700 dark:text-slate-200 text-sm">初期データ（00000）のため試験日程は表示・登録できません</div>' +
+            '<p class="text-xs text-slate-400">自分の生徒番号を登録すると、履修教科から各自の試験日程を管理できます。</p>' +
+          '</div>';
+        return;
+      }
+
+      const exams = (Array.isArray(appState.examSchedules) ? appState.examSchedules.slice() : []).sort(function(a, b) {
+        const da = (a.date || '') + ' ' + (a.startTime || '');
+        const dbStr = (b.date || '') + ' ' + (b.startTime || '');
+        return da.localeCompare(dbStr);
+      });
+
+      if (exams.length === 0) {
+        const subMsg = enrolled.length === 0
+          ? '先に右上の「履修教科設定」で今年度の履修教科を選択してから、試験を登録してください。'
+          : '右上の「＋ 試験を登録」から、自分が受ける試験（40分間）を追加しましょう。';
+        listEl.innerHTML =
+          '<div class="bg-slate-50 dark:bg-slate-800/50 rounded-xl p-8 text-center space-y-2 border border-slate-200 dark:border-slate-800">' +
+            '<div class="text-3xl">📝</div>' +
+            '<div class="font-bold text-slate-700 dark:text-slate-200 text-sm">登録されている試験日程はありません</div>' +
+            '<p class="text-xs text-slate-400">' + escapeExamHtml(subMsg) + '</p>' +
+          '</div>';
+        return;
+      }
+
+      const grouped = {};
+      const dateKeys = [];
+      exams.forEach(function(ex) {
+        const dk = ex.date || '日付未設定';
+        if (!grouped[dk]) {
+          grouped[dk] = [];
+          dateKeys.push(dk);
+        }
+        grouped[dk].push(ex);
+      });
+
+      let outHtml = '';
+      dateKeys.forEach(function(dk) {
+        const badge = getExamCountdownBadge(dk);
+        outHtml +=
+          '<div class="rounded-xl border border-slate-200 dark:border-slate-800 overflow-hidden bg-slate-50/60 dark:bg-slate-800/30">' +
+            '<div class="px-3.5 py-2 bg-slate-100 dark:bg-slate-800/90 flex items-center justify-between gap-2 border-b border-slate-200 dark:border-slate-700/70">' +
+              '<div class="font-bold text-xs sm:text-sm text-slate-800 dark:text-slate-100">📅 ' + escapeExamHtml(formatExamDateWithDow(dk)) + '</div>' +
+              (badge.text ? '<span class="text-[11px] font-bold px-2.5 py-0.5 rounded-full ' + badge.cls + '">' + escapeExamHtml(badge.text) + '</span>' : '') +
+            '</div>' +
+            '<div class="p-2.5 space-y-2">';
+
+        grouped[dk].forEach(function(ex) {
+          const startStr = ex.startTime || '';
+          const endStr = ex.endTime || calcExamEndTime(startStr);
+          const timeRange = (startStr && endStr) ? (startStr + '〜' + endStr + ' (40分)') : '40分間';
+          const periodLabel = ex.period ? ex.period : '試験';
+          const metaParts = [];
+          if (ex.room) metaParts.push('📍 ' + ex.room);
+          if (ex.memo) metaParts.push('📝 ' + ex.memo);
+
+          outHtml +=
+            '<div class="p-3 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700/80 flex items-start justify-between gap-2 shadow-sm">' +
+              '<div class="space-y-1 min-w-0">' +
+                '<div class="flex items-center flex-wrap gap-1.5">' +
+                  '<span class="text-xs font-bold px-2 py-0.5 rounded-md bg-rose-100 dark:bg-rose-950 text-rose-700 dark:text-rose-300">' + escapeExamHtml(periodLabel) + '</span>' +
+                  '<span class="text-[11px] font-mono font-bold text-slate-600 dark:text-slate-300">' + escapeExamHtml(timeRange) + '</span>' +
+                '</div>' +
+                '<div class="text-sm font-bold text-slate-800 dark:text-slate-100 break-words">' + escapeExamHtml(ex.subjectName || '科目未選択') + '</div>' +
+                (metaParts.length > 0 ? '<div class="text-[11px] text-slate-500 dark:text-slate-400">' + escapeExamHtml(metaParts.join('  ')) + '</div>' : '') +
+              '</div>' +
+              '<div class="flex items-center gap-1 shrink-0">' +
+                '<button type="button" onclick="openMyExamModal(\'' + escapeExamHtml(ex.id) + '\')" class="p-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700 text-xs font-bold" title="編集">✏️</button>' +
+                '<button type="button" onclick="deleteMyExam(\'' + escapeExamHtml(ex.id) + '\')" class="p-1.5 rounded-lg bg-red-50 dark:bg-red-950/60 text-red-600 dark:text-red-300 hover:bg-red-100 dark:hover:bg-red-900/60 text-xs font-bold" title="削除">🗑️</button>' +
+              '</div>' +
+            '</div>';
+        });
+
+        outHtml += '</div></div>';
+      });
+
+      listEl.innerHTML = outHtml;
+    }
+
+    /* ---------- 各自の試験登録・編集モーダル ---------- */
+    function openMyExamModal(editId) {
+      if (typeof guardStudentIdEditable === 'function' && !guardStudentIdEditable('試験日程の登録・編集')) {
+        return;
+      }
+
+      const modal = document.getElementById('myExamModal');
+      if (!modal) return;
+
+      const existing = editId
+        ? (appState.examSchedules || []).find(function(x) { return x.id === editId; })
+        : null;
+
+      document.getElementById('myExamModalTitle').textContent = existing ? '試験日程の編集' : '試験日程の登録';
+      document.getElementById('btnSaveMyExam').textContent = existing ? '更新する' : '登録する';
+      document.getElementById('inputMyExamId').value = existing ? existing.id : '';
+
+      const todayStr = (typeof getTodayStr === 'function') ? getTodayStr() : new Date().toISOString().slice(0, 10);
+      document.getElementById('inputMyExamDate').value = existing ? (existing.date || todayStr) : todayStr;
+      document.getElementById('inputMyExamRoom').value = existing ? (existing.room || '') : '';
+      document.getElementById('inputMyExamMemo').value = existing ? (existing.memo || '') : '';
+
+      const presetSel = document.getElementById('inputMyExamPreset');
+      const presets = Array.isArray(appState.examTimePresets) ? appState.examTimePresets : [];
+      presetSel.innerHTML = '';
+
+      presets.forEach(function(p) {
+        const endT = p.endTime || calcExamEndTime(p.startTime);
+        const opt = document.createElement('option');
+        opt.value = p.id;
+        opt.textContent = p.period + '（' + p.startTime + '〜' + endT + ' / 40分）';
+        presetSel.appendChild(opt);
+      });
+
+      const manualOpt = document.createElement('option');
+      manualOpt.value = '__manual__';
+      manualOpt.textContent = presets.length > 0 ? '時刻を直接指定する（40分間）' : '時刻を直接指定（40分間）';
+      presetSel.appendChild(manualOpt);
+
+      if (existing) {
+        const matchedPreset = presets.find(function(p) {
+          return (existing.presetId && p.id === existing.presetId) ||
+            (p.period === existing.period && p.startTime === existing.startTime);
+        });
+        if (matchedPreset) {
+          presetSel.value = matchedPreset.id;
+        } else {
+          presetSel.value = '__manual__';
+          document.getElementById('inputMyExamManualPeriod').value = existing.period || '';
+          document.getElementById('inputMyExamManualStart').value = existing.startTime || '09:30';
+        }
+      } else {
+        presetSel.value = presets.length > 0 ? presets[0].id : '__manual__';
+        document.getElementById('inputMyExamManualPeriod').value = '';
+        document.getElementById('inputMyExamManualStart').value = '09:30';
+      }
+
+      onMyExamPresetChange();
+
+      const subSel = document.getElementById('inputMyExamSubject');
+      const noEnrNotice = document.getElementById('myExamNoEnrolledNotice');
+      const enrolled = getEnrolledSubjectOptionsForExam();
+      subSel.innerHTML = '';
+
+      if (enrolled.length === 0 && !existing) {
+        const emptyOpt = document.createElement('option');
+        emptyOpt.value = '';
+        emptyOpt.textContent = '履修教科が未設定です';
+        subSel.appendChild(emptyOpt);
+        subSel.disabled = true;
+        if (noEnrNotice) noEnrNotice.classList.remove('hidden');
+      } else {
+        subSel.disabled = false;
+        if (noEnrNotice) noEnrNotice.classList.add('hidden');
+        enrolled.forEach(function(m) {
+          const opt = document.createElement('option');
+          opt.value = m.id;
+          opt.textContent = m.name;
+          subSel.appendChild(opt);
+        });
+
+        if (existing) {
+          const stillInList = enrolled.some(function(m) { return m.id === existing.subjectMasterId; });
+          if (!stillInList && existing.subjectName) {
+            const legacyOpt = document.createElement('option');
+            legacyOpt.value = existing.subjectMasterId || ('legacy_' + existing.subjectName);
+            legacyOpt.textContent = existing.subjectName + '（現在の履修外）';
+            subSel.appendChild(legacyOpt);
+          }
+          subSel.value = existing.subjectMasterId || ('legacy_' + existing.subjectName);
+        }
+      }
+
+      modal.classList.remove('hidden');
+      if (typeof lucide !== 'undefined') lucide.createIcons();
+    }
+
+    function closeMyExamModal() {
+      const modal = document.getElementById('myExamModal');
+      if (modal) modal.classList.add('hidden');
+    }
+
+    function onMyExamPresetChange() {
+      const selVal = document.getElementById('inputMyExamPreset').value;
+      const manualWrap = document.getElementById('myExamManualTimeWrap');
+      if (manualWrap) {
+        manualWrap.classList.toggle('hidden', selVal !== '__manual__');
+      }
+      updateMyExamTimePreview();
+    }
+
+    function updateMyExamTimePreview() {
+      const previewEl = document.getElementById('myExamTimePreview');
+      if (!previewEl) return;
+      const selVal = document.getElementById('inputMyExamPreset').value;
+
+      if (selVal === '__manual__') {
+        const start = document.getElementById('inputMyExamManualStart').value;
+        const end = calcExamEndTime(start);
+        const pName = document.getElementById('inputMyExamManualPeriod').value.trim();
+        previewEl.textContent = (start && end)
+          ? ('⏱️ ' + (pName ? (pName + ' ') : '') + start + ' 〜 ' + end + '（40分間）')
+          : '⏱️ 開始時刻を入力すると終了時刻（40分後）を自動計算します';
+      } else {
+        const presets = Array.isArray(appState.examTimePresets) ? appState.examTimePresets : [];
+        const p = presets.find(function(item) { return item.id === selVal; });
+        if (p) {
+          const end = p.endTime || calcExamEndTime(p.startTime);
+          previewEl.textContent = '⏱️ ' + p.period + '：' + p.startTime + ' 〜 ' + end + '（40分間）';
+        }
+      }
+    }
+
+    function saveMyExamFromModal() {
+      if (typeof guardStudentIdEditable === 'function' && !guardStudentIdEditable('試験日程の保存')) {
+        return;
+      }
+
+      const editId = document.getElementById('inputMyExamId').value.trim();
+      const dateVal = document.getElementById('inputMyExamDate').value.trim();
+      const presetVal = document.getElementById('inputMyExamPreset').value;
+      const subSel = document.getElementById('inputMyExamSubject');
+      const subjectId = subSel.value.trim();
+      const roomVal = document.getElementById('inputMyExamRoom').value.trim();
+      const memoVal = document.getElementById('inputMyExamMemo').value.trim();
+
+      if (!dateVal) {
+        alert('試験日を選択してください。');
+        return;
+      }
+      if (!subjectId) {
+        alert('履修中の教科を選択してください（未設定の場合は「履修教科設定」から選んでください）。');
+        return;
+      }
+
+      let period = '';
+      let startTime = '';
+      let endTime = '';
+      let presetId = '';
+
+      if (presetVal === '__manual__') {
+        startTime = document.getElementById('inputMyExamManualStart').value.trim();
+        endTime = calcExamEndTime(startTime);
+        period = document.getElementById('inputMyExamManualPeriod').value.trim() || '試験';
+        if (!startTime || !endTime) {
+          alert('開始時刻を入力してください。');
+          return;
+        }
+      } else {
+        const presets = Array.isArray(appState.examTimePresets) ? appState.examTimePresets : [];
+        const p = presets.find(function(item) { return item.id === presetVal; });
+        if (!p) {
+          alert('校時プリセットを選択してください。');
+          return;
+        }
+        presetId = p.id;
+        period = p.period;
+        startTime = p.startTime;
+        endTime = p.endTime || calcExamEndTime(p.startTime);
+      }
+
+      const masterMatch = (appState.subjectMaster || []).find(function(m) { return m.id === subjectId; });
+      const selectedOptionText = (subSel.options[subSel.selectedIndex] ? subSel.options[subSel.selectedIndex].textContent : '').replace(/（現在の履修外）$/, '');
+      const subjectName = masterMatch ? masterMatch.name : selectedOptionText;
+
+      if (!Array.isArray(appState.examSchedules)) appState.examSchedules = [];
+
+      const record = {
+        id: editId || ('exam_' + Date.now() + '_' + Math.floor(Math.random() * 1000)),
+        date: dateVal,
+        presetId: presetId,
+        period: period,
+        startTime: startTime,
+        endTime: endTime,
+        durationMinutes: EXAM_DURATION_MINUTES,
+        subjectMasterId: subjectId,
+        subjectName: subjectName,
+        room: roomVal,
+        memo: memoVal
+      };
+
+      if (editId) {
+        const idx = appState.examSchedules.findIndex(function(x) { return x.id === editId; });
+        if (idx >= 0) {
+          appState.examSchedules[idx] = record;
+        } else {
+          appState.examSchedules.push(record);
+        }
+      } else {
+        appState.examSchedules.push(record);
+      }
+
+      closeMyExamModal();
+      saveState(true);
+    }
+
+    function deleteMyExam(examId) {
+      if (typeof guardStudentIdEditable === 'function' && !guardStudentIdEditable('試験日程の削除')) {
+        return;
+      }
+      if (!confirm('この試験日程を削除しますか？')) return;
+      appState.examSchedules = (appState.examSchedules || []).filter(function(x) { return x.id !== examId; });
+      saveState(true);
+    }
+
+    /* ---------- 管理者ページ専用：試験校時プリセット管理 ---------- */
+    function openExamPresetModal() {
+      if (!appState.isAdmin) {
+        alert('試験の校時プリセットは管理者ページでのみ登録・編集できます。');
+        return;
+      }
+      const modal = document.getElementById('examPresetModal');
+      if (!modal) return;
+
+      const presets = Array.isArray(appState.examTimePresets) ? appState.examTimePresets : [];
+      document.getElementById('inputExamPresetPeriod').value = (presets.length + 1) + '校時';
+      updateExamPresetPreview();
+      renderExamPresetList();
+
+      modal.classList.remove('hidden');
+      if (typeof lucide !== 'undefined') lucide.createIcons();
+    }
+
+    function closeExamPresetModal() {
+      const modal = document.getElementById('examPresetModal');
+      if (modal) modal.classList.add('hidden');
+    }
+
+    function updateExamPresetPreview() {
+      const start = document.getElementById('inputExamPresetStart').value;
+      const end = calcExamEndTime(start);
+      const el = document.getElementById('examPresetDurationPreview');
+      if (el) {
+        el.textContent = (start && end) ? (start + ' 〜 ' + end + '（40分間）') : '開始時刻を入力してください';
+      }
+    }
+
+    function renderExamPresetList() {
+      const listEl = document.getElementById('examPresetList');
+      if (!listEl) return;
+      const presets = Array.isArray(appState.examTimePresets) ? appState.examTimePresets : [];
+
+      if (presets.length === 0) {
+        listEl.innerHTML =
+          '<div class="text-center py-5 text-xs text-slate-400 bg-slate-50 dark:bg-slate-800/40 rounded-xl border border-dashed border-slate-300 dark:border-slate-700">' +
+            '登録済みのプリセットはまだありません。上から「1校時」などを追加してください。' +
+          '</div>';
+        return;
+      }
+
+      let htmlOut = '';
+      presets.forEach(function(p, idx) {
+        const end = p.endTime || calcExamEndTime(p.startTime);
+        htmlOut +=
+          '<div class="flex items-center justify-between gap-2 p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700">' +
+            '<div class="flex items-center gap-2 min-w-0">' +
+              '<span class="text-xs font-bold px-2 py-0.5 rounded-md bg-rose-100 dark:bg-rose-950 text-rose-700 dark:text-rose-300 shrink-0">' + escapeExamHtml(p.period) + '</span>' +
+              '<span class="text-xs font-mono font-bold text-slate-700 dark:text-slate-200">' + escapeExamHtml(p.startTime + ' 〜 ' + end) + '</span>' +
+              '<span class="text-[10px] text-slate-400 shrink-0">(40分)</span>' +
+            '</div>' +
+            '<div class="flex items-center gap-1 shrink-0">' +
+              '<button type="button" onclick="moveExamTimePreset(' + idx + ', -1)" class="px-1.5 py-1 rounded bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-[11px]" ' + (idx === 0 ? 'disabled style="opacity:0.4"' : '') + '>▲</button>' +
+              '<button type="button" onclick="moveExamTimePreset(' + idx + ', 1)" class="px-1.5 py-1 rounded bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-[11px]" ' + (idx === presets.length - 1 ? 'disabled style="opacity:0.4"' : '') + '>▼</button>' +
+              '<button type="button" onclick="deleteExamTimePreset(\'' + escapeExamHtml(p.id) + '\')" class="px-2 py-1 rounded bg-red-50 dark:bg-red-950/60 text-red-600 dark:text-red-300 text-xs font-bold">削除</button>' +
+            '</div>' +
+          '</div>';
+      });
+      listEl.innerHTML = htmlOut;
+    }
+
+    function persistExamPresetsToGlobal() {
+      if (!appState.isAdmin) return;
+      saveState(true);
+      if (db) {
+        db.collection('schedules_v2').doc(GLOBAL_DOC_ID).set({
+          examTimePresets: appState.examTimePresets || [],
+          updatedAt: firebase.firestore.FieldValue.serverTimestamp()
+        }, { merge: true });
+      }
+    }
+
+    function addExamTimePreset() {
+      if (!appState.isAdmin) {
+        alert('管理者モードでのみ登録できます。');
+        return;
+      }
+      const period = document.getElementById('inputExamPresetPeriod').value.trim();
+      const startTime = document.getElementById('inputExamPresetStart').value.trim();
+      const endTime = calcExamEndTime(startTime);
+
+      if (!period) {
+        alert('校時名（例：1校時）を入力してください。');
+        return;
+      }
+      if (!startTime || !endTime) {
+        alert('開始時刻を入力してください。');
+        return;
+      }
+
+      if (!Array.isArray(appState.examTimePresets)) appState.examTimePresets = [];
+      appState.examTimePresets.push({
+        id: 'expre_' + Date.now() + '_' + Math.floor(Math.random() * 1000),
+        period: period,
+        startTime: startTime,
+        endTime: endTime,
+        durationMinutes: EXAM_DURATION_MINUTES
+      });
+
+      persistExamPresetsToGlobal();
+      renderExamPresetList();
+
+      document.getElementById('inputExamPresetPeriod').value = (appState.examTimePresets.length + 1) + '校時';
+    }
+
+    function moveExamTimePreset(index, delta) {
+      if (!appState.isAdmin || !Array.isArray(appState.examTimePresets)) return;
+      const target = index + delta;
+      if (target < 0 || target >= appState.examTimePresets.length) return;
+      const tmp = appState.examTimePresets[index];
+      appState.examTimePresets[index] = appState.examTimePresets[target];
+      appState.examTimePresets[target] = tmp;
+      persistExamPresetsToGlobal();
+      renderExamPresetList();
+    }
+
+    function deleteExamTimePreset(presetId) {
+      if (!appState.isAdmin) return;
+      if (!confirm('この試験校時プリセットを削除しますか？\n※すでに各生徒が登録済みの試験日程は消えません。')) return;
+      appState.examTimePresets = (appState.examTimePresets || []).filter(function(p) { return p.id !== presetId; });
+      persistExamPresetsToGlobal();
+      renderExamPresetList();
+    }
+    /* === EXAM_ONLY_SYSTEM_END === */
 
 </script>
 </body>
