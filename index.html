@@ -160,7 +160,6 @@
           <i data-lucide="log-out" class="w-3.5 h-3.5 mr-1"></i>
           <span>運営終了</span>
         </button>
-          <button type="button" onclick="openExamPresetModal()" class="bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold px-3 py-1.5 rounded-lg shadow-sm flex items-center active:scale-95 transition"><i data-lucide="clock" class="w-3.5 h-3.5 mr-1"></i>試験校時プリセット</button>
 
       </div>
     </div>
@@ -416,6 +415,7 @@
                 <button onclick="openManageTemplatesModal()" class="admin-only hidden bg-slate-800 hover:bg-slate-900 text-emerald-300 border border-emerald-400 px-2.5 py-1.5 rounded-lg text-xs font-bold flex items-center shadow transition">
                   <i data-lucide="sliders" class="w-4 h-4 mr-1"></i> 時程パターン管理
                 </button>
+          <button type="button" id="btnOpenExamPresetAdmin" onclick="openExamPresetModal()" class="admin-only hidden bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold px-3 py-1.5 rounded-lg shadow-sm flex items-center active:scale-95 transition"><i data-lucide="clock" class="w-3.5 h-3.5 mr-1"></i>試験校時プリセット</button>
                 <button onclick="openAddDateModal()" class="admin-only hidden bg-emerald-600 hover:bg-emerald-700 text-white px-2.5 py-1.5 rounded-lg text-xs font-bold flex items-center shadow transition">
                   <i data-lucide="plus-circle" class="w-4 h-4 mr-1"></i> スクーリング日追加
                 </button>
@@ -7021,12 +7021,13 @@ function ensureSubjectMasterIntegrity() {
       const presets = Array.isArray(appState.examTimePresets) ? appState.examTimePresets : [];
       const enrolled = getEnrolledSubjectOptionsForExam();
 
+      if (typeof syncExamPresetAdminVisibility === 'function') {
+        syncExamPresetAdminVisibility();
+      }
       if (hintEl) {
-        if (!isGuest && presets.length === 0) {
+        if (!isGuest && appState.isAdmin && presets.length === 0) {
           hintEl.classList.remove('hidden');
-          hintEl.textContent = appState.isAdmin
-            ? '💡 まだ試験の校時プリセットが未登録です。管理者パネルの「試験校時プリセット」から 1校時〜 の時間（40分）を登録できます。'
-            : 'ℹ️ 校時プリセットは管理者が登録すると選べるようになります（現在は開始時刻の直接指定で40分間登録できます）。';
+          hintEl.textContent = '💡 まだ試験の校時プリセットが未登録です。管理者ページの「試験校時プリセット」から 1校時〜 の時間（40分）を登録できます。';
         } else {
           hintEl.classList.add('hidden');
           hintEl.textContent = '';
@@ -7468,6 +7469,19 @@ function ensureSubjectMasterIntegrity() {
       persistExamPresetsToGlobal();
       renderExamPresetList();
     }
+    
+    function syncExamPresetAdminVisibility() {
+      const btn = document.getElementById('btnOpenExamPresetAdmin');
+      if (btn) {
+        const isAdm = (typeof appState !== 'undefined' && Boolean(appState.isAdmin));
+        btn.classList.toggle('hidden', !isAdm);
+        btn.style.display = isAdm ? '' : 'none';
+      }
+    }
+    document.addEventListener('DOMContentLoaded', function() {
+      syncExamPresetAdminVisibility();
+    });
+
     /* === EXAM_ONLY_SYSTEM_END === */
 
 </script>
